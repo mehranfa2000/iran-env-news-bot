@@ -5966,5 +5966,45 @@
     "ai_summary": null,
     "pr_analysis": null,
     "sent": true
+  },
+  {
+    "uid": "b1dfd36970b27097",
+    "title": "اصفهان آلوده‌ ترین استان کشور شد | چوار ایلام در صدر شهرهای آلوده، چالوس پاک‌ ترین شهر ایران",
+    "link": "https://www.hamshahrionline.ir/news/1090245/%D8%A7%D8%B5%D9%81%D9%87%D8%A7%D9%86-%D8%A2%D9%84%D9%88%D8%AF%D9%87-%D8%AA%D8%B1%DB%8C%D9%86-%D8%A7%D8%B3%D8%AA%D8%A7%D9%86-%DA%A9%D8%B4%D9%88%D8%B1-%D8%B4%D8%AF-%DA%86%D9%88%D8%A7%D8%B1-%D8%A7%DB%8C%D9%84%D8%A7%D9%85-%D8%AF%D8%B1-%D8%B5%D8%AF%D8%B1-%D8%B4%D9%87%D8%B1%D9%87%D8%A7%DB%8C-%D8%A2%D9%84%D9%88%D8%AF%D9%87",
+    "source": "همشهری آنلاین — محیط‌زیست",
+    "category": "air_water_soil",
+    "score": 16,
+    "published_at": "2026-11-28T18:25:50+00:00",
+    "shamsi_date": "1405/09/07 18:25",
+    "summary": "گسترش آلودگی هوا در مناطق صنعتی و پرجمعیت کشور، شمار شهرهای دارای هوای ناسالم را افزایش داد.",
+    "image_url": "https://media.hamshahrionline.ir/d/2023/11/13/4/4928427.jpg",
+    "dedicated": true,
+    "tags": [
+      "استان‌ها > خوزستان"
+    ],
+    "critical": true,
+    "ai_summary": null,
+    "pr_analysis": null,
+    "sent": true
+  },
+  {
+    "uid": "841c161dad3ea096",
+    "title": "بزرگ‌ترین لاک‌پشت دریایی جهان چگونه خودش را از انقراض نجات می‌دهد؟",
+    "link": "https://www.ettelaat.com/news/180882/%D8%A8%D8%B2%D8%B1%DA%AF-%D8%AA%D8%B1%DB%8C%D9%86-%D9%84%D8%A7%DA%A9-%D9%BE%D8%B4%D8%AA-%D8%AF%D8%B1%DB%8C%D8%A7%DB%8C%DB%8C-%D8%AC%D9%87%D8%A7%D9%86-%DA%86%DA%AF%D9%88%D9%86%D9%87-%D8%AE%D9%88%D8%AF%D8%B4-%D8%B1%D8%A7-%D8%A7%D8%B2-%D8%A7%D9%86%D9%82%D8%B1%D8%A7%D8%B6-%D9%86%D8%AC%D8%A7%D8%AA-%D9%85%DB%8C-%D8%AF%D9%87%D8%AF",
+    "source": "اطلاعات — گردشگری و محیط‌زیست",
+    "category": "wildlife",
+    "score": 11,
+    "published_at": "2026-11-28T20:35:00+00:00",
+    "shamsi_date": "1405/09/07 20:35",
+    "summary": "بزرگ‌ترین لاک‌پشت دریایی جهان که با خطر انقراض روبروست، دست به اقدامی غافلگیرکننده می‌زند.",
+    "image_url": "https://media.ettelaat.com/d/2026/11/28/4/391953.jpg",
+    "dedicated": true,
+    "tags": [
+      "جامعه > گردشگری و محیط زیست"
+    ],
+    "critical": false,
+    "ai_summary": "\" or \"",
+    "pr_analysis": null,
+    "sent": true
   }
 ]
