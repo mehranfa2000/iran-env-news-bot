@@ -6596,5 +6596,85 @@
     "ai_summary": null,
     "pr_analysis": null,
     "sent": true
+  },
+  {
+    "uid": "c68e724d58f19cab",
+    "title": "تهران فردا زوج و فرد نمی‌شود/ تردد خودروهای دودزا و سنگین ممنوع شد",
+    "link": "https://www.khabaronline.ir/news/2308567/%D8%AA%D9%87%D8%B1%D8%A7%D9%86-%D9%81%D8%B1%D8%AF%D8%A7-%D8%B2%D9%88%D8%AC-%D9%88-%D9%81%D8%B1%D8%AF-%D9%86%D9%85%DB%8C-%D8%B4%D9%88%D8%AF-%D8%AA%D8%B1%D8%AF%D8%AF-%D8%AE%D9%88%D8%AF%D8%B1%D9%88%D9%87%D8%A7%DB%8C-%D8%AF%D9%88%D8%AF%D8%B2%D8%A7-%D9%88-%D8%B3%D9%86%DA%AF%DB%8C%D9%86-%D9%85%D9%85%D9%86%D9%88%D8%B9",
+    "source": "خبرآنلاین — محیط‌زیست",
+    "category": "air_water_soil",
+    "score": 5,
+    "published_at": "2026-11-29T16:29:00+00:00",
+    "shamsi_date": "1405/09/08 16:29",
+    "summary": "تهران دوباره آلوده شد اما فردا طرح زوج و فرد و ممنوعیت فروش طرح ترافیک در تهران اجرا نمی‌شود.",
+    "image_url": "https://media.khabaronline.ir/d/2026/11/16/4/6504795.jpg",
+    "dedicated": true,
+    "tags": [
+      "اخبار اجتماعی > محیط زیست"
+    ],
+    "critical": false,
+    "ai_summary": null,
+    "pr_analysis": null,
+    "sent": true
+  },
+  {
+    "uid": "93d8cb0ec65bb56f",
+    "title": "مار پیتون ۷ متری خرس بالغ را بلعید/ وقتی ردیاب رادیویی سر از شکم مار درآورد",
+    "link": "https://www.khabaronline.ir/news/2308640/%D9%85%D8%A7%D8%B1-%D9%BE%DB%8C%D8%AA%D9%88%D9%86-%DB%B7-%D9%85%D8%AA%D8%B1%DB%8C-%D8%AE%D8%B1%D8%B3-%D8%A8%D8%A7%D9%84%D8%BA-%D8%B1%D8%A7-%D8%A8%D9%84%D8%B9%DB%8C%D8%AF-%D9%88%D9%82%D8%AA%DB%8C-%D8%B1%D8%AF%DB%8C%D8%A7%D8%A8-%D8%B1%D8%A7%D8%AF%DB%8C%D9%88%DB%8C%DB%8C-%D8%B3%D8%B1-%D8%A7%D8%B2",
+    "source": "خبرآنلاین — طبیعت",
+    "category": "forests",
+    "score": 3,
+    "published_at": "2026-11-29T17:27:58+00:00",
+    "shamsi_date": "1405/09/08 17:27",
+    "summary": "پژوهشگری در جنگل‌های بورنئو هنگام ردیابی خرسی بالغ، متوجه شد سیگنال فرستنده‌ رادیویی حیوان از درون شکم مار پیتونی هفت متری منتشر می‌شود.",
+    "image_url": "https://media.khabaronline.ir/d/2026/11/29/4/6511128.jpg",
+    "dedicated": true,
+    "tags": [
+      "اخبار دانش و فناوری > طبیعت"
+    ],
+    "critical": false,
+    "ai_summary": null,
+    "pr_analysis": null,
+    "sent": true
+  },
+  {
+    "uid": "04c9169bc72daaf7",
+    "title": "تهران از دوشنبه بارانی می‌شود/ پیش‌بینی کاهش دما در نیمه شمالی کشور",
+    "link": "https://www.khabaronline.ir/news/2308611/%D8%AA%D9%87%D8%B1%D8%A7%D9%86-%D8%A7%D8%B2-%D8%AF%D9%88%D8%B4%D9%86%D8%A8%D9%87-%D8%A8%D8%A7%D8%B1%D8%A7%D9%86%DB%8C-%D9%85%DB%8C-%D8%B4%D9%88%D8%AF-%D9%BE%DB%8C%D8%B4-%D8%A8%DB%8C%D9%86%DB%8C-%DA%A9%D8%A7%D9%87%D8%B4-%D8%AF%D9%85%D8%A7-%D8%AF%D8%B1-%D9%86%DB%8C%D9%85%D9%87-%D8%B4%D9%85%D8%A7%D9%84%DB%8C",
+    "source": "خبرآنلاین — محیط‌زیست",
+    "category": "policy",
+    "score": 3,
+    "published_at": "2026-11-29T17:51:00+00:00",
+    "shamsi_date": "1405/09/08 17:51",
+    "summary": "رئیس مرکز ملی پیش‌بینی و مدیریت بحران مخاطرات وضع هوا از ورود سامانه بارشی به کشور از بعدازظهر امروز خبر داد و گفت: بارش باران، رعدوبرق و وزش باد شدید موقت در برخی استان‌ها پیش‌بینی می‌شود و از روز دوشنبه تا پایان هفته دمای هوا در نیمه شمالی کشور کاهش می‌یابد.",
+    "image_url": "https://media.khabaronline.ir/d/2026/11/08/4/6501151.jpg",
+    "dedicated": true,
+    "tags": [
+      "اخبار اجتماعی > محیط زیست"
+    ],
+    "critical": false,
+    "ai_summary": null,
+    "pr_analysis": null,
+    "sent": true
+  },
+  {
+    "uid": "37d42c4fdca0502b",
+    "title": "پیش‌بینی برف سنگین برای این استان‌ها؛ یک موج بارشی قدرتمند و فرانرمال در راه است",
+    "link": "https://www.hamshahrionline.ir/news/1090585/%D9%BE%DB%8C%D8%B4-%D8%A8%DB%8C%D9%86%DB%8C-%D8%A8%D8%B1%D9%81-%D8%B3%D9%86%DA%AF%DB%8C%D9%86-%D8%A8%D8%B1%D8%A7%DB%8C-%D8%A7%DB%8C%D9%86-%D8%A7%D8%B3%D8%AA%D8%A7%D9%86-%D9%87%D8%A7-%DB%8C%DA%A9-%D9%85%D9%88%D8%AC-%D8%A8%D8%A7%D8%B1%D8%B4%DB%8C-%D9%82%D8%AF%D8%B1%D8%AA%D9%85%D9%86%D8%AF-%D9%88",
+    "source": "همشهری آنلاین — محیط‌زیست",
+    "category": "policy",
+    "score": 2,
+    "published_at": "2026-11-29T19:46:00+00:00",
+    "shamsi_date": "1405/09/08 19:46",
+    "summary": "بر اساس جدیدترین خروجی مدل پیش‌بینی جهانی GFS، نقشه‌های هواشناسی از ورود یک موج بارشی قدرتمند و فرانرمال به کشور خبر می‌دهند که پیامد آن بارش برف سنگین و کولاک در ارتفاعات و مناطق سردسیر نیمه غربی و شمالی ایران خواهد بود.",
+    "image_url": "https://media.hamshahrionline.ir/d/2026/11/28/4/5442155.jpg",
+    "dedicated": true,
+    "tags": [
+      "اخبار اجتماعی > محیط زیست"
+    ],
+    "critical": false,
+    "ai_summary": null,
+    "pr_analysis": null,
+    "sent": true
   }
 ]
