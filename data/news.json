@@ -8946,5 +8946,105 @@
     "ai_summary": null,
     "pr_analysis": null,
     "sent": true
+  },
+  {
+    "uid": "ba8ce4e2e6a4bc34",
+    "title": "شناسایی ۳۵ یوزپلنگ آسیایی در ایران طی سال ۱۴۰۵",
+    "link": "https://www.mehrnews.com/news/7032042/%D8%B4%D9%86%D8%A7%D8%B3%D8%A7%DB%8C%DB%8C-%DB%B3%DB%B5-%DB%8C%D9%88%D8%B2%D9%BE%D9%84%D9%86%DA%AF-%D8%A2%D8%B3%DB%8C%D8%A7%DB%8C%DB%8C-%D8%AF%D8%B1-%D8%A7%DB%8C%D8%B1%D8%A7%D9%86-%D8%B7%DB%8C-%D8%B3%D8%A7%D9%84-%DB%B1%DB%B4%DB%B0%DB%B5",
+    "source": "مهر — محیط‌زیست",
+    "category": "wildlife",
+    "score": 32,
+    "published_at": "2026-12-04T15:59:33+00:00",
+    "shamsi_date": "1405/09/13 15:59",
+    "summary": "رئیس سازمان حفاظت محیط زیست با اعلام شناسایی دست‌کم ۳۵ یوزپلنگ آسیایی در کشور گفت: بیش از ۷۰ درصد تلفات ثبت‌شده این گونه منشأ انسانی دارد و حفظ زیستگاه‌ها مهم‌ترین اولویت برای بقای آن است.",
+    "image_url": "https://media.mehrnews.com/d/2026/08/25/4/6148172.jpg",
+    "dedicated": true,
+    "tags": [
+      "جامعه > محیط زیست"
+    ],
+    "critical": true,
+    "ai_summary": null,
+    "pr_analysis": null,
+    "sent": true
+  },
+  {
+    "uid": "f4d708bc2acf0766",
+    "title": "حقوق عمومی بر ملاحظات اقتصادی معدن بوکسیت تاش در شاهوار مقدم است",
+    "link": "https://www.mehrnews.com/news/7032192/%D8%AD%D9%82%D9%88%D9%82-%D8%B9%D9%85%D9%88%D9%85%DB%8C-%D8%A8%D8%B1-%D9%85%D9%84%D8%A7%D8%AD%D8%B8%D8%A7%D8%AA-%D8%A7%D9%82%D8%AA%D8%B5%D8%A7%D8%AF%DB%8C-%D9%85%D8%B9%D8%AF%D9%86-%D8%A8%D9%88%DA%A9%D8%B3%DB%8C%D8%AA-%D8%AA%D8%A7%D8%B4-%D8%AF%D8%B1-%D8%B4%D8%A7%D9%87%D9%88%D8%A7%D8%B1-%D9%85%D9%82%D8%AF%D9%85",
+    "source": "مهر — محیط‌زیست",
+    "category": "forests",
+    "score": 14,
+    "published_at": "2026-12-04T13:59:00+00:00",
+    "shamsi_date": "1405/09/13 13:59",
+    "summary": "شاهرود- سرپرست فرمانداری ویژه شاهرود با تأکید بر صیانت از منابع آب و محیط‌زیست گفت: سلامت مردم و حقوق عمومی، خط قرمز نظارت بر معدن بوکسیت تاش در کوهستان شاهوار است.",
+    "image_url": "https://media.mehrnews.com/d/2026/12/03/4/6287836.jpg",
+    "dedicated": true,
+    "tags": [
+      "استانها > سمنان"
+    ],
+    "critical": false,
+    "ai_summary": null,
+    "pr_analysis": null,
+    "sent": true
+  },
+  {
+    "uid": "cb36acdc3f889c66",
+    "title": "هشدار نارنجی هواشناسی برای ۱۶ استان",
+    "link": "https://www.hayat.ir/news/316077/%D9%87%D8%B4%D8%AF%D8%A7%D8%B1-%D9%86%D8%A7%D8%B1%D9%86%D8%AC%DB%8C-%D9%87%D9%88%D8%A7%D8%B4%D9%86%D8%A7%D8%B3%DB%8C-%D8%A8%D8%B1%D8%A7%DB%8C-%DB%B1%DB%B6-%D8%A7%D8%B3%D8%AA%D8%A7%D9%86",
+    "source": "روزنامه حیات — محیط‌زیست",
+    "category": "policy",
+    "score": 3,
+    "published_at": "2026-12-04T11:16:56+00:00",
+    "shamsi_date": "1405/09/13 11:16",
+    "summary": "سازمان هواشناسی با صدور هشدار سطح نارنجی نسبت به فعالیت سامانه بارشی، وقوع رگبار و رعدوبرق، وزش باد شدید موقت و بارش برف در مناطق سردسیر هشدار داد.",
+    "image_url": "https://media.hayat.ir/d/2026/11/16/4/351591.jpg",
+    "dedicated": true,
+    "tags": [
+      "اجتماعی > محیط زیست"
+    ],
+    "critical": false,
+    "ai_summary": null,
+    "pr_analysis": null,
+    "sent": true
+  },
+  {
+    "uid": "b8e86528c45e77b3",
+    "title": "منافع زودگذر نباید مانع تحقق مطالبه مردم برای صیانت از «شاهوار» شود",
+    "link": "https://www.mehrnews.com/news/7032035/%D8%B5%DB%8C%D8%A7%D9%86%D8%AA-%D8%A7%D8%B2-%D8%B4%D8%A7%D9%87%D9%88%D8%A7%D8%B1-%D9%85%D8%B7%D8%A7%D9%84%D8%A8%D9%87-%D8%A7%DB%8C-%D9%85%D8%B1%D8%AF%D9%85%DB%8C-%DA%A9%D9%87-%D9%86%D8%A8%D8%A7%DB%8C%D8%AF-%D9%BE%D8%B4%D8%AA-%D9%85%D9%86%D8%A7%D9%81%D8%B9-%D8%B2%D9%88%D8%AF%DA%AF%D8%B0%D8%B1-%D8%A8%D9%85%D8%A7%D9%86%D8%AF",
+    "source": "مهر — محیط‌زیست",
+    "category": "policy",
+    "score": 2,
+    "published_at": "2026-12-04T11:34:24+00:00",
+    "shamsi_date": "1405/09/13 11:34",
+    "summary": "شاهرود- امام جمعه شاهرود با قدردانی از تلاش‌های صورت‌گرفته برای صیانت از شاهوار، تأکید کرد منافع زودگذر نباید مانع تحقق مطالبات مردم و خدمت به آینده منطقه شود.",
+    "image_url": "https://media.mehrnews.com/d/2026/11/27/4/6279976.jpg",
+    "dedicated": true,
+    "tags": [
+      "استانها > سمنان"
+    ],
+    "critical": false,
+    "ai_summary": null,
+    "pr_analysis": null,
+    "sent": true
+  },
+  {
+    "uid": "01ccb94b52fead61",
+    "title": "شمال تهران برفی می‌شود / کاهش دما و یخبندان در راه است / هشدار هواشناسی درباره لغزندگی معابر و کاهش دید",
+    "link": "https://www.khabaronline.ir/news/2310497/%D8%B4%D9%85%D8%A7%D9%84-%D8%AA%D9%87%D8%B1%D8%A7%D9%86-%D8%A8%D8%B1%D9%81%DB%8C-%D9%85%DB%8C-%D8%B4%D9%88%D8%AF-%DA%A9%D8%A7%D9%87%D8%B4-%D8%AF%D9%85%D8%A7-%D9%88-%DB%8C%D8%AE%D8%A8%D9%86%D8%AF%D8%A7%D9%86-%D8%AF%D8%B1-%D8%B1%D8%A7%D9%87-%D8%A7%D8%B3%D8%AA-%D9%87%D8%B4%D8%AF%D8%A7%D8%B1",
+    "source": "خبرآنلاین — محیط‌زیست",
+    "category": "policy",
+    "score": 2,
+    "published_at": "2026-12-04T13:41:00+00:00",
+    "shamsi_date": "1405/09/13 13:41",
+    "summary": "اداره کل هواشناسی استان تهران اعلام کرد: تا صبح شنبه کاهش نسبتا محسوس دما در سطح استان و یخبندان سطح زمین در مناطق شمالی مورد انتظار است.",
+    "image_url": "https://media.khabaronline.ir/d/2026/12/04/4/6513222.jpg",
+    "dedicated": true,
+    "tags": [
+      "اخبار اجتماعی > محیط زیست"
+    ],
+    "critical": false,
+    "ai_summary": null,
+    "pr_analysis": null,
+    "sent": true
   }
 ]
