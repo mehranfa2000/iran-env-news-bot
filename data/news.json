@@ -10226,5 +10226,45 @@
     "ai_summary": null,
     "pr_analysis": null,
     "sent": true
+  },
+  {
+    "uid": "bf055ef08df0e1ce",
+    "title": "هشدار نارنجی هواشناسی؛ کاهش دما تا ۱۰ درجه در همه استان‌ها",
+    "link": "https://www.khabaronline.ir/news/2311260/%D9%87%D8%B4%D8%AF%D8%A7%D8%B1-%D9%86%D8%A7%D8%B1%D9%86%D8%AC%DB%8C-%D9%87%D9%88%D8%A7%D8%B4%D9%86%D8%A7%D8%B3%DB%8C-%DA%A9%D8%A7%D9%87%D8%B4-%D8%AF%D9%85%D8%A7-%D8%AA%D8%A7-%DB%B1%DB%B0-%D8%AF%D8%B1%D8%AC%D9%87-%D8%AF%D8%B1-%D9%87%D9%85%D9%87-%D8%A7%D8%B3%D8%AA%D8%A7%D9%86-%D9%87%D8%A7",
+    "source": "خبرآنلاین — محیط‌زیست",
+    "category": "policy",
+    "score": 3,
+    "published_at": "2026-12-06T18:50:00+00:00",
+    "shamsi_date": "1405/09/15 18:50",
+    "summary": "سازمان هواشناسی نسبت به کاهش دما بین ۵ تا ۱۰ درجه سانتیگراد در همه استان‌ها و احتمال خسارت به محصولات کشاورزی هشدار داد.",
+    "image_url": "https://media.khabaronline.ir/d/2025/12/17/4/6342736.jpg",
+    "dedicated": true,
+    "tags": [
+      "اخبار اجتماعی > محیط زیست"
+    ],
+    "critical": false,
+    "ai_summary": "Input Title",
+    "pr_analysis": null,
+    "sent": true
+  },
+  {
+    "uid": "7aad896dc8b4f7b4",
+    "title": "هشدار هواشناسی تهران؛ بارش برف و باران و وزش باد شدید در راه است",
+    "link": "https://www.khabaronline.ir/news/2311394/%D9%87%D8%B4%D8%AF%D8%A7%D8%B1-%D9%87%D9%88%D8%A7%D8%B4%D9%86%D8%A7%D8%B3%DB%8C-%D8%AA%D9%87%D8%B1%D8%A7%D9%86-%D8%A8%D8%A7%D8%B1%D8%B4-%D8%A8%D8%B1%D9%81-%D9%88-%D8%A8%D8%A7%D8%B1%D8%A7%D9%86-%D9%88-%D9%88%D8%B2%D8%B4-%D8%A8%D8%A7%D8%AF-%D8%B4%D8%AF%DB%8C%D8%AF-%D8%AF%D8%B1-%D8%B1%D8%A7%D9%87",
+    "source": "خبرآنلاین — محیط‌زیست",
+    "category": "policy",
+    "score": 2,
+    "published_at": "2026-12-06T19:44:00+00:00",
+    "shamsi_date": "1405/09/15 19:44",
+    "summary": "بر اساس پیش‌بینی‌ها، سامانه بارشی جدید از امروز (۱۵ آذر) تهران را تحت تأثیر قرار می‌دهد و بارش باران و برف، وزش باد شدید و احتمال رعدوبرق تا ظهر دوشنبه (۱۶ آذر) در پایتخت پیش‌بینی می‌شود.",
+    "image_url": "https://media.khabaronline.ir/d/2026/12/06/4/6514320.jpg",
+    "dedicated": true,
+    "tags": [
+      "اخبار اجتماعی > محیط زیست"
+    ],
+    "critical": false,
+    "ai_summary": null,
+    "pr_analysis": null,
+    "sent": true
   }
 ]
