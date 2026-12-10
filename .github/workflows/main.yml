@@ -1,18 +1,15 @@
 # .github/workflows/main.yml
 # Smart Media Monitoring System v5.1.0
-# پایش ساعتی ۲۴/۷ (cron های GitHub Actions بر اساس UTC هستند)
+# پایش ساعتی ۲۴/۷
 
 name: Hourly Monitoring Pipeline (v5.1)
 
 on:
   workflow_dispatch:
   schedule:
-    # هر ساعت، دقیقه 00 به وقت UTC
-    # (معادل هر ساعت به وقت تهران با اختلاف ثابت/فصلی؛ در کد همه چیز timezone-aware است)
     - cron: "0 * * * *"
 
 concurrency:
-  # جلوگیری از race condition در commit کردن پوشه data/
   group: data-commit
   cancel-in-progress: false
 
@@ -81,4 +78,5 @@ jobs:
           fi
 
           git commit -m "chore: hourly monitoring update [skip ci]"
+          git pull --rebase origin main || true
           git push
