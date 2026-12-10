@@ -1,296 +1,283 @@
-"""
-Smart Media Monitoring System v5.1.0
-File: main.py
-Description: Hourly monitoring pipeline entry point.
-"""
+#!/usr/bin/env python3
+# main.py
+# ECO INTELLIGENCE v5.1 — Pipeline ساعتی
+# اجرا می‌شود هر ساعت توسط GitHub Actions
 
 from __future__ import annotations
 
-import logging
 import sys
+import time
 import traceback
-from pathlib import Path
-from typing import Dict, List, Optional
+from datetime import datetime, timezone
+from typing import Dict, List, Tuple
 
-# ── path setup ───────────────────────────────────────────────
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+# ── اطمینان از path صحیح ──────────────────────────────────────────────────
+import os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from src.config import (
+    validate_config,
+    get_all_feeds,
+    PIPELINE_MAX_ANALYZE_ITEMS,
+    PIPELINE_PRIORITY_HIGH_SCORE,
+    PIPELINE_PRIORITY_MED_SCORE,
+    SEND_MAX_PER_RUN,
     DATA_DIR,
-    LOG_DIR,
-    ORG_NAME,
+    LOGS_DIR,
+    REPORTS_DIR,
+    MORNING_DIR,
+    EVENING_DIR,
 )
-from src.logging_setup import (
-    log_pipeline_end,
-    log_pipeline_start,
-    setup_logging,
-)
+from src.logging_setup import setup_pipeline_logger
 from src.models import NewsItem, RunStats, RunStatus
-from src.utils import now_shamsi_full, utcnow
+from src.utils import now_shamsi, _utcnow
+from src.storage import Storage
+from src.usage import UsageTracker
+from src.collector import collect_all_feeds
+from src.filter import filter_items
+from src.analyzer import analyze_items
+from src.sender import send_to_telegram
+from src.source_health import SourceHealthTracker
+from src.alerts import AlertManager
+from src.topic_tracker import assign_topics
 
 
-# ══════════════════════════════════════════════════════════════
-# setup
-# ══════════════════════════════════════════════════════════════
-def _setup() -> logging.Logger:
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    LOG_DIR.mkdir(parents=True, exist_ok=True)
-    (DATA_DIR / "reports" / "morning").mkdir(parents=True, exist_ok=True)
-    (DATA_DIR / "reports" / "evening").mkdir(parents=True, exist_ok=True)
-
-    setup_logging()
-    return logging.getLogger("main")
+log = setup_pipeline_logger()
 
 
-# ══════════════════════════════════════════════════════════════
-# pipeline
-# ══════════════════════════════════════════════════════════════
-def _run_pipeline(log: logging.Logger) -> RunStats:
-    stats   = RunStats.new()
-    by_feed: Dict[str, dict] = {}          # مقداردهی اولیه — جلوگیری از UnboundLocalError
+# ─────────────────────────────────────────────
+#  ایجاد پوشه‌های ضروری
+# ─────────────────────────────────────────────
+def _ensure_dirs() -> None:
+    for d in [DATA_DIR, LOGS_DIR, REPORTS_DIR, MORNING_DIR, EVENING_DIR]:
+        os.makedirs(d, exist_ok=True)
 
-    log_pipeline_start(log, stats.run_id)
 
-    # ── ۱. Collector ─────────────────────────────────────────
-    raw_articles = []
-    try:
-        from src.collector import collect_all_feeds
-        raw_articles, collect_meta = collect_all_feeds()
-        by_feed = collect_meta.get("by_feed", {})
+# ─────────────────────────────────────────────
+#  Pipeline اصلی
+# ─────────────────────────────────────────────
+def _run_pipeline() -> RunStats:
+    start_time = time.monotonic()
+    stats = RunStats(started_at=_utcnow())
+    storage = Storage()
+    usage = UsageTracker()
+    health = SourceHealthTracker()
+    alerts = AlertManager()
 
-        stats.feeds_total  = collect_meta.get("feeds_total", 0)
-        stats.feeds_ok     = collect_meta.get("feeds_ok",    0)
-        stats.feeds_failed = collect_meta.get("feeds_failed", 0)
-        stats.articles_raw = collect_meta.get("articles_total", 0)
-
-        log.info(
-            "Collector: feeds=%d ok=%d fail=%d | raw=%d",
-            stats.feeds_total, stats.feeds_ok, stats.feeds_failed, stats.articles_raw,
-        )
-    except Exception as e:
-        log.error("Collector خطا: %s\n%s", e, traceback.format_exc())
-
-    # ── ۲. Source Health ──────────────────────────────────────
-    down_sources:     List[str] = []
-    degraded_sources: List[str] = []
-    source_errors:    Dict[str, str] = {}
-    try:
-        from src.source_health import get_health_manager
-        from src.models import HealthEvent, HealthEventType
-
-        hm     = get_health_manager()
-        events = []
-        for feed_name, fmeta in by_feed.items():
-            if fmeta.get("ok"):
-                events.append(HealthEvent(
-                    source_name=feed_name,
-                    event_type=HealthEventType.OK,
-                    message=f"ok count={fmeta.get('count', 0)}",
-                ))
-            else:
-                err = fmeta.get("error", "unknown error")
-                events.append(HealthEvent(
-                    source_name=feed_name,
-                    event_type=HealthEventType.FAIL,
-                    message=str(err)[:200],
-                ))
-                source_errors[feed_name] = str(err)[:200]
-
-        hm.record_events(events)
-        hm.save_and_prune()
-
-        h_summary        = hm.summary()
-        down_sources     = h_summary.get("down_sources",     [])
-        degraded_sources = h_summary.get("degraded_sources", [])
-        stats.sources_active  = h_summary.get("healthy_count", 0)
-        stats.sources_disabled = h_summary.get("down_count",   0)
-
-    except Exception as e:
-        log.warning("SourceHealth خطا: %s\n%s", e, traceback.format_exc())
-
-    # ── ۳. Filter ─────────────────────────────────────────────
-    filter_results = []
-    try:
-        from src.filter import filter_many
-        filter_results, filter_metrics = filter_many(raw_articles)
-        log.info(
-            "Filter: raw=%d passed=%d rejected=%d",
-            filter_metrics.get("raw",      0),
-            filter_metrics.get("passed",   0),
-            filter_metrics.get("rejected", 0),
-        )
-    except Exception as e:
-        log.error("Filter خطا: %s\n%s", e, traceback.format_exc())
-
-    # ── ۴. Analyzer ───────────────────────────────────────────
+    # مقداردهی اولیه متغیرها
+    by_feed: Dict[str, dict] = {}
+    raw_items: List[NewsItem] = []
+    filtered_items: List[NewsItem] = []
     analyzed_items: List[NewsItem] = []
+    sent_count: int = 0
+
     try:
-        from src.analyzer import analyze_many
-        analyzed_items, analyzer_metrics = analyze_many(filter_results)
+        # ── مرحله ۱: جمع‌آوری ───────────────────────────────────────────
+        log.info("═" * 55)
+        log.info("▶ مرحله ۱: جمع‌آوری اخبار")
+        feeds = get_all_feeds()
+        log.info("تعداد منابع فعال: %d", len(feeds))
+
+        raw_items, by_feed = collect_all_feeds(feeds)
+        stats.feeds_attempted  = len(feeds)
+        stats.feeds_successful = sum(1 for v in by_feed.values() if v.get("ok"))
+        stats.articles_fetched = len(raw_items)
+
         log.info(
-            "Analyzer: analyzed=%d | sentiment=%s",
-            len(analyzed_items),
-            analyzer_metrics.get("sentiments", {}),
+            "جمع‌آوری: %d خبر از %d/%d منبع",
+            stats.articles_fetched,
+            stats.feeds_successful,
+            stats.feeds_attempted,
         )
-    except Exception as e:
-        log.error("Analyzer خطا: %s\n%s", e, traceback.format_exc())
 
-    # ── ۵. Topic Tracker ──────────────────────────────────────
-    try:
-        from src.topic_tracker import assign_topics
-        updated = assign_topics(analyzed_items)
-        log.info("TopicTracker: %d خوشه به‌روز شد", updated)
-    except Exception as e:
-        log.warning("TopicTracker خطا: %s", e)
+        # به‌روزرسانی سلامت منابع
+        for feed_name, feed_result in by_feed.items():
+            health.record(
+                source_name=feed_name,
+                success=feed_result.get("ok", False),
+                item_count=feed_result.get("count", 0),
+                error=feed_result.get("error"),
+            )
+        health.save()
 
-    # ── ۶. Storage ────────────────────────────────────────────
-    new_items: List[NewsItem] = []
-    try:
-        from src.storage import get_storage
-        storage = get_storage()
+        if not raw_items:
+            log.warning("هیچ خبری دریافت نشد — pipeline متوقف می‌شود")
+            stats.status = RunStatus.PARTIAL
+            stats.note = "no_items_fetched"
+            return stats
 
-        added, dupes = storage.add_news_items(analyzed_items)
-
-        # استخراج لیست واقعی اخبار جدید (is_sent=False)
-        new_items = [
-            item for item in analyzed_items
-            if not item.sent_ok
-        ][:added]  # حداکثر به تعداد added
-
-        stats.articles_new       = added
-        stats.articles_duplicate = dupes
-
-        storage.save_news()
+        # ── مرحله ۲: فیلتر + حذف تکراری ────────────────────────────────
+        log.info("▶ مرحله ۲: فیلتر کلیدواژه")
+        filtered_items = filter_items(raw_items)
+        stats.articles_filtered = len(filtered_items)
         log.info(
-            "Storage: added=%d dupes=%d | total=%d",
-            added, dupes, storage.count_news(),
+            "فیلتر: %d از %d خبر پذیرفته شد",
+            stats.articles_filtered,
+            stats.articles_fetched,
         )
-    except Exception as e:
-        log.error("Storage خطا: %s\n%s", e, traceback.format_exc())
 
-    # ── ۷. Sender ─────────────────────────────────────────────
-    try:
-        from src.sender import send_many
-        sent_ok, sent_fail = send_many(new_items)
-        stats.sent_ok   = sent_ok
-        stats.sent_fail = sent_fail
-        log.info("Sender: sent_ok=%d sent_fail=%d", sent_ok, sent_fail)
-
-        # به‌روزرسانی وضعیت ارسال در storage
-        from src.storage import get_storage as _gs
-        _st = _gs()
-        for item in new_items:
-            if item.sent_ok:
-                _st.update_news_item(item)
-        _st.save_news()
-
-    except Exception as e:
-        log.error("Sender خطا: %s\n%s", e, traceback.format_exc())
-
-    # ── ۸. Alerts ─────────────────────────────────────────────
-    try:
-        from src.alerts import run_all_alerts
-        from src.usage import ai_quota_remaining
-
-        alert_result = run_all_alerts(
-            new_items        = new_items,
-            stats            = stats,
-            down_sources     = down_sources,
-            degraded_sources = degraded_sources,
-            source_errors    = source_errors,
-            quota_remaining  = ai_quota_remaining(),
-            daily_limit      = 30,
-        )
-        log.info("Alerts: %s", alert_result)
-    except Exception as e:
-        log.warning("Alerts خطا: %s\n%s", e, traceback.format_exc())
-
-    # ── ۹. Prune ──────────────────────────────────────────────
-    try:
-        from src.storage import get_storage as _gs2
-        prune_result = _gs2().prune_all()
-        log.info("Prune: %s", prune_result)
-    except Exception as e:
-        log.warning("Prune خطا: %s", e)
-
-    # ── وضعیت نهایی ───────────────────────────────────────────
-    if stats.feeds_ok == 0 and stats.feeds_total > 0:
-        final_status = RunStatus.FAILED
-    elif stats.feeds_failed > stats.feeds_ok:
-        final_status = RunStatus.PARTIAL
-    else:
-        final_status = RunStatus.SUCCESS
-
-    stats.finish(final_status)
-
-    # ── ذخیره RunStats ────────────────────────────────────────
-    try:
-        from src.storage import get_storage as _gs3
-        _gs3().save_run_stats(stats)
-        log.info("RunStats ذخیره شد: %s", stats.run_id)
-    except Exception as e:
-        log.error("RunStats ذخیره ناموفق: %s", e)
-
-    # ── log پایان ─────────────────────────────────────────────
-    try:
-        log_pipeline_end(
-            log,
-            stats.run_id,
-            stats.status,
+        # ── مرحله ۳: ذخیره‌سازی + dedup ─────────────────────────────────
+        log.info("▶ مرحله ۳: ذخیره‌سازی و حذف تکراری")
+        added, dupes = storage.add_news_items(filtered_items)
+        stats.articles_new   = added
+        stats.articles_dupes = dupes
+        log.info(
+            "ذخیره: %d جدید، %d تکراری",
             stats.articles_new,
-            stats.sent_ok,
+            stats.articles_dupes,
         )
-    except Exception as e:
-        log.warning("log_pipeline_end خطا: %s", e)
+
+        # فقط آیتم‌های جدید برای ادامه pipeline
+        new_items = [
+            item for item in filtered_items
+            if item.uid not in storage.get_old_uids(dupes_set=True)
+        ]
+
+        if not new_items:
+            log.info("خبر جدیدی برای پردازش وجود ندارد")
+            stats.status = RunStatus.SUCCESS
+            stats.note = "no_new_items"
+            return stats
+
+        # ── مرحله ۴: تحلیل AI ────────────────────────────────────────────
+        log.info("▶ مرحله ۴: تحلیل AI (حداکثر %d خبر)", PIPELINE_MAX_ANALYZE_ITEMS)
+        to_analyze = new_items[:PIPELINE_MAX_ANALYZE_ITEMS]
+
+        budget_ok = usage.has_budget_for_run()
+        if not budget_ok:
+            log.warning(
+                "⚠ سهمیه AI تمام شده — تحلیل با rule-based انجام می‌شود"
+            )
+
+        analyzed_items = analyze_items(
+            items=to_analyze,
+            usage_tracker=usage,
+            use_ai=budget_ok,
+        )
+        stats.articles_analyzed = len(analyzed_items)
+        log.info("تحلیل: %d خبر پردازش شد", stats.articles_analyzed)
+
+        # ── مرحله ۵: موضوع‌بندی (Topic Clustering) ──────────────────────
+        log.info("▶ مرحله ۵: موضوع‌بندی")
+        try:
+            updated = assign_topics(analyzed_items)
+            # assign_topics یک dict برمی‌گرداند نه int
+            updated_count = (
+                len(updated) if isinstance(updated, dict) else int(updated or 0)
+            )
+            log.info("TopicTracker: %d خوشه به‌روز شد", updated_count)
+        except Exception as exc:
+            log.warning("TopicTracker خطا: %s", exc)
+
+        # ── مرحله ۶: هشدارها ─────────────────────────────────────────────
+        log.info("▶ مرحله ۶: بررسی هشدارها")
+        try:
+            high_priority = [
+                item for item in analyzed_items
+                if (item.priority_score or 0) >= PIPELINE_PRIORITY_HIGH_SCORE
+            ]
+            if high_priority:
+                alerts.check_and_fire(
+                    items=high_priority,
+                    health_summary=health.get_summary(),
+                )
+        except Exception as exc:
+            log.warning("AlertManager خطا: %s", exc)
+
+        # ── مرحله ۷: ارسال به تلگرام ─────────────────────────────────────
+        log.info("▶ مرحله ۷: ارسال به تلگرام (حداکثر %d خبر)", SEND_MAX_PER_RUN)
+
+        # مرتب‌سازی بر اساس امتیاز اولویت
+        to_send = sorted(
+            analyzed_items,
+            key=lambda x: (x.priority_score or 0),
+            reverse=True,
+        )[:SEND_MAX_PER_RUN]
+
+        sent_count = send_to_telegram(to_send)
+        stats.articles_sent = sent_count
+        log.info("ارسال: %d خبر به تلگرام ارسال شد", sent_count)
+
+        # ── مرحله ۸: به‌روزرسانی Usage ──────────────────────────────────
+        usage.save()
+
+        # تعیین وضعیت نهایی
+        if stats.articles_sent > 0 or stats.articles_new > 0:
+            stats.status = RunStatus.SUCCESS
+        else:
+            stats.status = RunStatus.PARTIAL
+            stats.note = "no_items_sent"
+
+    except KeyboardInterrupt:
+        log.warning("Pipeline با KeyboardInterrupt متوقف شد")
+        stats.status = RunStatus.FAILED
+        stats.note = "keyboard_interrupt"
+
+    except Exception as exc:
+        log.error("Pipeline خطای اصلی: %s", exc)
+        log.error(traceback.format_exc())
+        stats.status = RunStatus.FAILED
+        stats.note = str(exc)[:200]
+
+    finally:
+        elapsed = time.monotonic() - start_time
+        stats.finished_at = _utcnow()
+        stats.duration_seconds = round(elapsed, 2)
+
+        log.info("═" * 55)
         log.info(
-            "Pipeline تمام شد | status=%s | new=%d | sent=%d",
-            stats.status, stats.articles_new, stats.sent_ok,
+            "✔ Pipeline تمام شد | وضعیت: %s | زمان: %.1fs",
+            stats.status,
+            elapsed,
         )
+        log.info(
+            "  منابع: %d/%d | دریافت: %d | فیلتر: %d | جدید: %d | ارسال: %d",
+            stats.feeds_successful,
+            stats.feeds_attempted,
+            stats.articles_fetched,
+            stats.articles_filtered,
+            stats.articles_new,
+            stats.articles_sent,
+        )
+
+        # ذخیره آمار اجرا
+        try:
+            storage.save_run_stats(stats)
+        except Exception as exc:
+            log.warning("ذخیره run_stats خطا: %s", exc)
 
     return stats
 
 
-# ══════════════════════════════════════════════════════════════
-# main
-# ══════════════════════════════════════════════════════════════
+# ─────────────────────────────────────────────
+#  نقطه ورود
+# ─────────────────────────────────────────────
 def main() -> int:
-    log = _setup()
+    log.info("╔═══════════════════════════════════════════════╗")
+    log.info("║   ECO INTELLIGENCE v5.1 — Pipeline ساعتی      ║")
+    log.info("╚═══════════════════════════════════════════════╝")
+    log.info("زمان: %s | شمسی: %s", _utcnow().isoformat(), now_shamsi())
 
-    log.info("═" * 60)
-    log.info("▶ %s — پایش ساعتی شروع شد", ORG_NAME)
-    log.info("═" * 60)
+    # ایجاد پوشه‌های ضروری
+    _ensure_dirs()
 
-    try:
-        stats = _run_pipeline(log)
+    # تأیید تنظیمات
+    from src.config import validate_config
+    missing = validate_config()
+    if missing:
+        log.error("تنظیمات ضروری موجود نیست: %s", ", ".join(missing))
+        log.error("Pipeline بدون API keys اجرا نمی‌شود")
+        return 1
 
-        if stats.status == RunStatus.FAILED:
-            log.error("Pipeline با وضعیت FAILED تمام شد.")
-            return 1
+    # اجرای pipeline
+    stats = _run_pipeline()
 
-        log.info("✅ Pipeline با موفقیت تمام شد | %s", now_shamsi_full())
+    # کد خروجی
+    if stats.status == RunStatus.SUCCESS:
         return 0
-
-    except Exception as e:
-        log.critical("Pipeline crash: %s\n%s", e, traceback.format_exc())
-
-        try:
-            from src.sender import send_text
-            send_text(
-                f"🚨 <b>Pipeline crash</b>\n"
-                f"<code>{str(e)[:300]}</code>"
-            )
-        except Exception:
-            pass
-
-        try:
-            crash_stats = RunStats.new()
-            crash_stats.error_message = str(e)[:500]
-            crash_stats.finish(RunStatus.FAILED)
-            from src.storage import get_storage
-            get_storage().save_run_stats(crash_stats)
-        except Exception:
-            pass
-
+    elif stats.status == RunStatus.PARTIAL:
+        return 0  # partial success — workflow نباید fail شود
+    else:
         return 1
 
 
