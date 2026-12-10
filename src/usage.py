@@ -1,275 +1,174 @@
 # src/usage.py
-# ECO INTELLIGENCE v5.1 — ردیابی مصرف سهمیه AI
+# ECO Intelligence v5.1 — ردیابی مصرف توکن Gemini
 
 from __future__ import annotations
 
 import json
-import logging
 import os
 from datetime import datetime, timezone
-from typing import Dict, Any, Optional
+from pathlib import Path
+from typing import Tuple
 
 from src.config import (
-    AI_DAILY_TOKEN_BUDGET,
-    AI_HOURLY_TOKEN_BUDGET,
-    AI_MODEL,
+    DAILY_TOKEN_BUDGET,
+    HOURLY_TOKEN_BUDGET,
+    MIN_TOKENS_PER_RUN,
     USAGE_FILE,
 )
 from src.utils import _utcnow
 
-log = logging.getLogger("eco.pipeline.usage")
+try:
+    from src.logging_setup import setup_pipeline_logger
+    log = setup_pipeline_logger()
+except Exception:
+    import logging
+    log = logging.getLogger(__name__)
 
 
-# ══════════════════════════════════════════════════════════════════════
-#  کلاس UsageTracker
-# ══════════════════════════════════════════════════════════════════════
+# ─── helpers ──────────────────────────────────────────────────────────────────
+
+def _load_raw() -> dict:
+    p = Path(USAGE_FILE)
+    if not p.exists():
+        return {"schema_version": "5.1", "buckets": {}}
+    try:
+        with open(p, encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict) or "buckets" not in data:
+            return {"schema_version": "5.1", "buckets": {}}
+        return data
+    except Exception:
+        return {"schema_version": "5.1", "buckets": {}}
+
+
+def _save_raw(data: dict) -> None:
+    p = Path(USAGE_FILE)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = str(p) + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, str(p))
+
+
+def _day_key(dt: datetime) -> str:
+    return dt.strftime("%Y-%m-%d")
+
+
+def _hour_key(dt: datetime) -> str:
+    return dt.strftime("%Y-%m-%dT%H")
+
+
+# ─── UsageTracker ─────────────────────────────────────────────────────────────
 
 class UsageTracker:
     """
-    ردیابی مصرف token های AI.
+    ردیابی مصرف توکن Gemini بر اساس bucket روزانه و ساعتی.
 
     ساختار usage.json:
     {
       "schema_version": "5.1",
       "buckets": {
-        "2026-12-10": {
-          "gemini-1.5-flash": {
-            "input_tokens": 1234,
-            "output_tokens": 567,
-            "requests": 10
-          }
-        }
+        "2026-12-10":    {"tokens": 12345},
+        "2026-12-10T14": {"tokens": 1234},
+        ...
       }
     }
     """
 
-    SCHEMA_VERSION = "5.1"
-
     def __init__(self) -> None:
-        self._data: Dict[str, Any] = self._load()
+        self._data = _load_raw()
 
-    # ──────────────────────────────────────────
-    #  بارگذاری و ذخیره
-    # ──────────────────────────────────────────
+    # ── خواندن ────────────────────────────────────────────────────────────────
 
-    def _load(self) -> Dict[str, Any]:
-        """فایل usage.json را می‌خواند."""
-        if not os.path.exists(USAGE_FILE):
-            return self._empty()
-        try:
-            with open(USAGE_FILE, "r", encoding="utf-8") as fh:
-                data = json.load(fh)
-            # اگر schema قدیمی بود ریست کن
-            if data.get("schema_version") != self.SCHEMA_VERSION:
-                log.warning("usage.json schema قدیمی — ریست می‌شود")
-                return self._empty()
-            return data
-        except (json.JSONDecodeError, OSError) as exc:
-            log.warning("خطا در خواندن usage.json: %s", exc)
-            return self._empty()
+    def _get(self, key: str) -> int:
+        return self._data["buckets"].get(key, {}).get("tokens", 0)
 
-    def save(self) -> None:
-        """وضعیت فعلی را به فایل می‌نویسد."""
-        os.makedirs(os.path.dirname(USAGE_FILE), exist_ok=True)
-        tmp = USAGE_FILE + ".tmp"
-        try:
-            with open(tmp, "w", encoding="utf-8") as fh:
-                json.dump(self._data, fh, ensure_ascii=False, indent=2)
-            os.replace(tmp, USAGE_FILE)
-        except OSError as exc:
-            log.error("خطا در ذخیره usage.json: %s", exc)
+    def daily_used(self) -> int:
+        return self._get(_day_key(_utcnow()))
 
-    @staticmethod
-    def _empty() -> Dict[str, Any]:
-        return {
-            "schema_version": UsageTracker.SCHEMA_VERSION,
-            "buckets": {},
-        }
+    def hourly_used(self) -> int:
+        return self._get(_hour_key(_utcnow()))
 
-    # ──────────────────────────────────────────
-    #  کلیدهای bucket
-    # ──────────────────────────────────────────
+    def daily_remaining(self) -> int:
+        return max(0, DAILY_TOKEN_BUDGET - self.daily_used())
 
-    @staticmethod
-    def _day_key(dt: Optional[datetime] = None) -> str:
-        """کلید روز: «2026-12-10»"""
-        if dt is None:
-            dt = _utcnow()
-        return dt.strftime("%Y-%m-%d")
+    def hourly_remaining(self) -> int:
+        return max(0, HOURLY_TOKEN_BUDGET - self.hourly_used())
 
-    @staticmethod
-    def _hour_key(dt: Optional[datetime] = None) -> str:
-        """کلید ساعت: «2026-12-10T06»"""
-        if dt is None:
-            dt = _utcnow()
-        return dt.strftime("%Y-%m-%dT%H")
+    def daily_status(self) -> Tuple[int, int]:
+        """(used, remaining)"""
+        used = self.daily_used()
+        return used, max(0, DAILY_TOKEN_BUDGET - used)
 
-    def _get_bucket(
-        self, bucket_key: str, model: str
-    ) -> Dict[str, int]:
-        """bucket مدل را می‌خواند یا می‌سازد."""
+    def has_budget_for_run(self) -> bool:
+        """آیا بودجه کافی برای یک اجرای تحلیل وجود دارد؟"""
+        return (
+            self.daily_remaining()  >= MIN_TOKENS_PER_RUN and
+            self.hourly_remaining() >= MIN_TOKENS_PER_RUN
+        )
+
+    # ── نوشتن ─────────────────────────────────────────────────────────────────
+
+    def record_usage(self, tokens: int) -> None:
+        """ثبت مصرف tokens توکن در bucket فعلی."""
+        if tokens <= 0:
+            return
+
+        now      = _utcnow()
+        day_key  = _day_key(now)
+        hour_key = _hour_key(now)
+
         buckets = self._data.setdefault("buckets", {})
-        day     = buckets.setdefault(bucket_key, {})
-        return day.setdefault(model, {
-            "input_tokens":  0,
-            "output_tokens": 0,
-            "requests":      0,
-        })
 
-    # ──────────────────────────────────────────
-    #  ثبت مصرف
-    # ──────────────────────────────────────────
+        # bucket روزانه
+        if day_key not in buckets:
+            buckets[day_key] = {"tokens": 0}
+        buckets[day_key]["tokens"] += tokens
 
-    def record(
-        self,
-        input_tokens: int,
-        output_tokens: int,
-        model: str = AI_MODEL,
-    ) -> None:
-        """
-        مصرف یک درخواست AI را ثبت می‌کند.
+        # bucket ساعتی
+        if hour_key not in buckets:
+            buckets[hour_key] = {"tokens": 0}
+        buckets[hour_key]["tokens"] += tokens
 
-        Args:
-            input_tokens:  تعداد token ورودی
-            output_tokens: تعداد token خروجی
-            model:         نام مدل
-        """
-        now = _utcnow()
+        # پاک‌سازی bucket های قدیمی‌تر از ۳۰ روز
+        self._cleanup(buckets, now)
 
-        for key in [self._day_key(now), self._hour_key(now)]:
-            bucket = self._get_bucket(key, model)
-            bucket["input_tokens"]  += max(0, input_tokens)
-            bucket["output_tokens"] += max(0, output_tokens)
-            bucket["requests"]      += 1
+        self._data["buckets"] = buckets
+        _save_raw(self._data)
 
-        total = input_tokens + output_tokens
         log.debug(
-            "usage.record: model=%s in=%d out=%d total=%d",
-            model, input_tokens, output_tokens, total,
+            "مصرف توکن: +%d | روزانه: %d/%d | ساعتی: %d/%d",
+            tokens,
+            buckets[day_key]["tokens"],  DAILY_TOKEN_BUDGET,
+            buckets[hour_key]["tokens"], HOURLY_TOKEN_BUDGET,
         )
 
-    # ──────────────────────────────────────────
-    #  خواندن مصرف
-    # ──────────────────────────────────────────
+    def _cleanup(self, buckets: dict, now: datetime) -> None:
+        """حذف bucket های قدیمی‌تر از ۳۰ روز."""
+        from datetime import timedelta
+        cutoff_day  = (now - timedelta(days=30)).strftime("%Y-%m-%d")
+        cutoff_hour = (now - timedelta(days=30)).strftime("%Y-%m-%dT%H")
+        to_delete = [
+            k for k in list(buckets.keys())
+            if (len(k) == 10 and k < cutoff_day) or
+               (len(k) == 13 and k < cutoff_hour)
+        ]
+        for k in to_delete:
+            del buckets[k]
 
-    def get_daily_tokens(
-        self, model: str = AI_MODEL, dt: Optional[datetime] = None
-    ) -> int:
-        """مجموع token مصرفی امروز."""
-        key    = self._day_key(dt)
-        bucket = self._data.get("buckets", {}).get(key, {}).get(model, {})
-        return bucket.get("input_tokens", 0) + bucket.get("output_tokens", 0)
+    def reset_daily(self) -> None:
+        """ریست bucket روزانه (برای تست)."""
+        day_key = _day_key(_utcnow())
+        self._data["buckets"].pop(day_key, None)
+        _save_raw(self._data)
 
-    def get_hourly_tokens(
-        self, model: str = AI_MODEL, dt: Optional[datetime] = None
-    ) -> int:
-        """مجموع token مصرفی ساعت جاری."""
-        key    = self._hour_key(dt)
-        bucket = self._data.get("buckets", {}).get(key, {}).get(model, {})
-        return bucket.get("input_tokens", 0) + bucket.get("output_tokens", 0)
-
-    def get_daily_requests(
-        self, model: str = AI_MODEL, dt: Optional[datetime] = None
-    ) -> int:
-        """تعداد درخواست‌های AI امروز."""
-        key    = self._day_key(dt)
-        bucket = self._data.get("buckets", {}).get(key, {}).get(model, {})
-        return bucket.get("requests", 0)
-
-    # ──────────────────────────────────────────
-    #  بررسی سهمیه
-    # ──────────────────────────────────────────
-
-    def has_budget_for_run(
-        self, model: str = AI_MODEL
-    ) -> bool:
-        """
-        آیا سهمیه کافی برای یک اجرا وجود دارد؟
-
-        بررسی می‌کند:
-          - مصرف روزانه < AI_DAILY_TOKEN_BUDGET
-          - مصرف ساعتی  < AI_HOURLY_TOKEN_BUDGET
-        """
-        daily  = self.get_daily_tokens(model)
-        hourly = self.get_hourly_tokens(model)
-
-        if daily >= AI_DAILY_TOKEN_BUDGET:
-            log.warning(
-                "⚠ سهمیه روزانه تمام: %d/%d token",
-                daily, AI_DAILY_TOKEN_BUDGET,
-            )
-            return False
-
-        if hourly >= AI_HOURLY_TOKEN_BUDGET:
-            log.warning(
-                "⚠ سهمیه ساعتی تمام: %d/%d token",
-                hourly, AI_HOURLY_TOKEN_BUDGET,
-            )
-            return False
-
-        remaining_daily  = AI_DAILY_TOKEN_BUDGET  - daily
-        remaining_hourly = AI_HOURLY_TOKEN_BUDGET - hourly
-        log.debug(
-            "سهمیه باقی: روزانه=%d ساعتی=%d",
-            remaining_daily, remaining_hourly,
-        )
-        return True
-
-    def remaining_daily(self, model: str = AI_MODEL) -> int:
-        """سهمیه روزانه باقی‌مانده."""
-        return max(0, AI_DAILY_TOKEN_BUDGET - self.get_daily_tokens(model))
-
-    def remaining_hourly(self, model: str = AI_MODEL) -> int:
-        """سهمیه ساعتی باقی‌مانده."""
-        return max(0, AI_HOURLY_TOKEN_BUDGET - self.get_hourly_tokens(model))
-
-    # ──────────────────────────────────────────
-    #  خلاصه وضعیت
-    # ──────────────────────────────────────────
-
-    def get_summary(self, model: str = AI_MODEL) -> Dict[str, Any]:
-        """خلاصه وضعیت مصرف را برمی‌گرداند."""
+    def summary(self) -> dict:
         return {
-            "model":             model,
-            "daily_tokens":      self.get_daily_tokens(model),
-            "daily_budget":      AI_DAILY_TOKEN_BUDGET,
-            "daily_remaining":   self.remaining_daily(model),
-            "hourly_tokens":     self.get_hourly_tokens(model),
-            "hourly_budget":     AI_HOURLY_TOKEN_BUDGET,
-            "hourly_remaining":  self.remaining_hourly(model),
-            "daily_requests":    self.get_daily_requests(model),
-            "has_budget":        self.has_budget_for_run(model),
+            "daily_used":      self.daily_used(),
+            "daily_remaining": self.daily_remaining(),
+            "daily_budget":    DAILY_TOKEN_BUDGET,
+            "hourly_used":     self.hourly_used(),
+            "hourly_remaining": self.hourly_remaining(),
+            "hourly_budget":   HOURLY_TOKEN_BUDGET,
+            "has_budget":      self.has_budget_for_run(),
         }
-
-    def prune_old_buckets(self, keep_days: int = 7) -> int:
-        """
-        bucket های قدیمی‌تر از keep_days روز را حذف می‌کند.
-
-        Returns:
-            تعداد bucket های حذف‌شده
-        """
-        now     = _utcnow()
-        buckets = self._data.get("buckets", {})
-        to_del  = []
-
-        for key in list(buckets.keys()):
-            # کلیدهای روزانه: «2026-12-10»
-            # کلیدهای ساعتی:  «2026-12-10T06»
-            date_part = key.split("T")[0]
-            try:
-                dt = datetime.strptime(date_part, "%Y-%m-%d").replace(
-                    tzinfo=timezone.utc
-                )
-                age_days = (now - dt).days
-                if age_days > keep_days:
-                    to_del.append(key)
-            except ValueError:
-                to_del.append(key)   # کلید ناشناخته — حذف
-
-        for key in to_del:
-            del buckets[key]
-
-        if to_del:
-            log.info("usage.prune: %d bucket قدیمی حذف شد", len(to_del))
-
-        return len(to_del)
