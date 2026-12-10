@@ -87,7 +87,28 @@ MIN_PRIORITY_TO_SEND = "medium"
 SEND_RATE_LIMIT_MAX  = 5
 
 # ══════════════════════════════════════════════════════
-#  ۶. فیلتر کلیدواژه
+#  ۶. HTTP / Collector
+# ══════════════════════════════════════════════════════
+
+USER_AGENT = (
+    "Mozilla/5.0 (compatible; ECOIntelligence/5.1; "
+    "+https://github.com/iran-env-news-bot)"
+)
+
+HTTP_HEADERS: dict = {
+    "User-Agent":      USER_AGENT,
+    "Accept":          "application/rss+xml, application/xml, text/xml, */*",
+    "Accept-Language": "fa,en;q=0.9",
+    "Accept-Encoding": "gzip, deflate, br",
+    "Connection":      "keep-alive",
+}
+
+HTTP_TIMEOUT         = FEED_TIMEOUT_SECONDS   # alias ساده
+HTTP_MAX_RETRIES     = 2
+HTTP_RETRY_BACKOFF   = 2.0                    # ضریب تأخیر بین retry ها (ثانیه)
+
+# ══════════════════════════════════════════════════════
+#  ۷. فیلتر کلیدواژه
 # ══════════════════════════════════════════════════════
 
 MIN_KEYWORD_SCORE = 1
@@ -125,7 +146,7 @@ KEYWORDS_EN: list[str] = [
 ]
 
 # ══════════════════════════════════════════════════════
-#  ۷. منابع خبری
+#  ۸. منابع خبری
 # ══════════════════════════════════════════════════════
 
 FEEDS_FA: list[dict] = [
@@ -241,7 +262,7 @@ def get_all_feeds() -> list[dict]:
 
 
 # ══════════════════════════════════════════════════════
-#  ۸. تلگرام
+#  ۹. تلگرام
 # ══════════════════════════════════════════════════════
 
 TELEGRAM_API_BASE     = "https://api.telegram.org/bot"
@@ -251,7 +272,7 @@ TELEGRAM_RETRY_DELAY  = 5
 TELEGRAM_MAX_TEXT_LEN = 4096
 
 # ══════════════════════════════════════════════════════
-#  ۹. گزارش مدیریتی
+#  ۱۰. گزارش مدیریتی
 # ══════════════════════════════════════════════════════
 
 REPORT_MORNING_HOUR_TEHRAN = 6
@@ -266,14 +287,14 @@ REPORT_AUTHOR        = "سامانه پایش هوشمند رسانه‌ای ECO
 REPORT_VERSION       = "5.1.0"
 
 # ══════════════════════════════════════════════════════
-#  ۱۰. سلامت منابع
+#  ۱۱. سلامت منابع
 # ══════════════════════════════════════════════════════
 
 SOURCE_HEALTH_WINDOW  = 24
 SOURCE_FAIL_THRESHOLD = 0.5
 
 # ══════════════════════════════════════════════════════
-#  ۱۱. هشدارها
+#  ۱۲. هشدارها
 # ══════════════════════════════════════════════════════
 
 ALERT_COOLDOWN_MINUTES       = 60
@@ -286,7 +307,7 @@ ALERT_CRITICAL_KEYWORDS: list[str] = [
 ]
 
 # ══════════════════════════════════════════════════════
-#  ۱۲. موضوعات از پیش‌تعریف‌شده
+#  ۱۳. موضوعات از پیش‌تعریف‌شده
 # ══════════════════════════════════════════════════════
 
 PREDEFINED_TOPICS: list[dict] = [
@@ -380,19 +401,19 @@ PREDEFINED_TOPICS: list[dict] = [
 ]
 
 # ══════════════════════════════════════════════════════
-#  ۱۳. آرشیو
+#  ۱۴. آرشیو
 # ══════════════════════════════════════════════════════
 
 ARCHIVE_MAX_REPORTS = 90
 
 # ══════════════════════════════════════════════════════
-#  ۱۴. Timezone
+#  ۱۵. Timezone
 # ══════════════════════════════════════════════════════
 
 TIMEZONE_TEHRAN = "Asia/Tehran"
 
 # ══════════════════════════════════════════════════════
-#  ۱۵. Alias های سازگاری با سایر ماژول‌ها
+#  ۱۶. Alias های سازگاری با سایر ماژول‌ها
 #  هر ماژول هر نامی که بخواهد اینجا پیدا می‌کند
 # ══════════════════════════════════════════════════════
 
@@ -407,6 +428,7 @@ AI_MIN_TOKENS_PER_RUN       = MIN_TOKENS_PER_RUN
 # ── collector.py ─────────────────────────────────────
 FEED_MAX_ITEMS_PER_RUN      = MAX_ITEMS_PER_FEED
 FEED_REQUEST_TIMEOUT        = FEED_TIMEOUT_SECONDS
+# USER_AGENT بالاتر در بخش ۶ تعریف شده — اینجا alias نیست، اصلی است
 
 # ── filter.py ────────────────────────────────────────
 KEYWORD_MIN_SCORE           = MIN_KEYWORD_SCORE
@@ -467,3 +489,4 @@ TG_MAX_TEXT_LEN             = TELEGRAM_MAX_TEXT_LEN
 
 # ── عمومی ────────────────────────────────────────────
 ARCHIVE_INDEX_PATH          = ARCHIVE_INDEX_FILE
+HTTP_HEADERS_DEFAULT        = HTTP_HEADERS
