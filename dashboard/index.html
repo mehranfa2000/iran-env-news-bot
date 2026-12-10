@@ -1,1763 +1,649 @@
 <!DOCTYPE html>
-<html lang="fa" dir="rtl" data-theme="dark">
+<html lang="fa" dir="rtl">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#0f172a">
-<title>پایش هوشمند محیط‌زیست | سازمان حفاظت محیط‌زیست ایران</title>
-<link rel="manifest" href="data:application/json,{}">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@100;200;300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
-<style>
-/* ══════════════════════════════════════════════════
-   متغیرهای CSS — تم تاریک و روشن
-══════════════════════════════════════════════════ */
-:root {
-  --bg-primary:    #0f172a;
-  --bg-secondary:  #1e293b;
-  --bg-card:       #1e293b;
-  --bg-card2:      #0f172a;
-  --border:        #334155;
-  --text-primary:  #f1f5f9;
-  --text-secondary:#94a3b8;
-  --text-muted:    #64748b;
-  --accent:        #22c55e;
-  --accent2:       #3b82f6;
-  --danger:        #ef4444;
-  --warning:       #f59e0b;
-  --purple:        #8b5cf6;
-  --orange:        #f97316;
-  --shadow:        0 4px 24px rgba(0,0,0,.4);
-  --radius:        12px;
-  --radius-sm:     8px;
-}
-[data-theme="light"] {
-  --bg-primary:    #f1f5f9;
-  --bg-secondary:  #e2e8f0;
-  --bg-card:       #ffffff;
-  --bg-card2:      #f8fafc;
-  --border:        #cbd5e1;
-  --text-primary:  #0f172a;
-  --text-secondary:#475569;
-  --text-muted:    #94a3b8;
-  --shadow:        0 4px 24px rgba(0,0,0,.1);
-}
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>داشبورد پایش رسانه‌ای — سازمان حفاظت محیط زیست</title>
+  <style>
+    /* ═══════════════════════════════════════════
+       فونت و reset
+    ═══════════════════════════════════════════ */
+    @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;600;700&display=swap');
 
-/* ══════════════════════════════════════════════════
-   پایه
-══════════════════════════════════════════════════ */
-*{margin:0;padding:0;box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{
-  font-family:'Vazirmatn',sans-serif;
-  background:var(--bg-primary);
-  color:var(--text-primary);
-  min-height:100vh;
-  line-height:1.6;
-  transition:background .3s,color .3s;
-}
-::-webkit-scrollbar{width:6px}
-::-webkit-scrollbar-track{background:var(--bg-secondary)}
-::-webkit-scrollbar-thumb{background:var(--accent);border-radius:3px}
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-/* ══════════════════════════════════════════════════
-   هدر
-══════════════════════════════════════════════════ */
-.header{
-  background:var(--bg-secondary);
-  border-bottom:1px solid var(--border);
-  padding:0 24px;
-  position:sticky;
-  top:0;
-  z-index:100;
-  backdrop-filter:blur(10px);
-}
-.header-inner{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  height:64px;
-  max-width:1400px;
-  margin:0 auto;
-}
-.logo{display:flex;align-items:center;gap:12px}
-.logo-icon{
-  width:40px;height:40px;
-  background:linear-gradient(135deg,#22c55e,#16a34a);
-  border-radius:10px;
-  display:flex;align-items:center;justify-content:center;
-  font-size:20px;
-}
-.logo-text h1{font-size:15px;font-weight:700;color:var(--text-primary)}
-.logo-text p{font-size:11px;color:var(--text-muted)}
-.header-nav{display:flex;gap:4px}
-.nav-btn{
-  display:flex;align-items:center;gap:6px;
-  padding:7px 14px;
-  background:transparent;
-  border:1px solid transparent;
-  border-radius:var(--radius-sm);
-  color:var(--text-secondary);
-  cursor:pointer;
-  font-family:'Vazirmatn',sans-serif;
-  font-size:13px;
-  transition:all .2s;
-  position:relative;
-  white-space:nowrap;
-}
-.nav-btn:hover{background:var(--bg-card);color:var(--text-primary)}
-.nav-btn.active{
-  background:var(--accent);
-  color:#fff;
-  border-color:var(--accent);
-}
-.nav-badge{
-  background:#ef4444;
-  color:#fff;
-  font-size:10px;
-  padding:1px 5px;
-  border-radius:10px;
-  font-weight:700;
-}
-.header-tools{display:flex;align-items:center;gap:12px}
-.clock-box{
-  background:var(--bg-card);
-  border:1px solid var(--border);
-  border-radius:var(--radius-sm);
-  padding:6px 12px;
-  font-size:13px;
-  color:var(--accent);
-  font-weight:600;
-  text-align:center;
-}
-.clock-date{font-size:11px;color:var(--text-muted);font-weight:400}
-.icon-btn{
-  width:36px;height:36px;
-  background:var(--bg-card);
-  border:1px solid var(--border);
-  border-radius:var(--radius-sm);
-  display:flex;align-items:center;justify-content:center;
-  cursor:pointer;
-  font-size:16px;
-  transition:all .2s;
-}
-.icon-btn:hover{border-color:var(--accent);color:var(--accent)}
+    :root {
+      --clr-primary:    #1a5276;
+      --clr-primary-lt: #2e86c1;
+      --clr-bg:         #f0f4f8;
+      --clr-card:       #ffffff;
+      --clr-border:     #d5e8f5;
+      --clr-text:       #1c2833;
+      --clr-muted:      #6c7a89;
+      --clr-ok:         #1e8449;
+      --clr-warn:       #d68910;
+      --clr-crit:       #c0392b;
+      --clr-morning:    #e8f6f3;
+      --clr-evening:    #fef9e7;
+      --radius:         10px;
+      --shadow:         0 2px 12px rgba(0,0,0,.08);
+      --font:           'Vazirmatn', Tahoma, sans-serif;
+    }
 
-/* ══════════════════════════════════════════════════
-   محتوای اصلی
-══════════════════════════════════════════════════ */
-.main{max-width:1400px;margin:0 auto;padding:24px}
-.page{display:none}
-.page.active{display:block}
+    body {
+      font-family: var(--font);
+      background:  var(--clr-bg);
+      color:       var(--clr-text);
+      min-height:  100vh;
+      padding:     0 0 48px;
+    }
 
-/* ══════════════════════════════════════════════════
-   کارت‌های آماری
-══════════════════════════════════════════════════ */
-.stats-grid{
-  display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
-  gap:16px;
-  margin-bottom:24px;
-}
-.stat-card{
-  background:var(--bg-card);
-  border:1px solid var(--border);
-  border-radius:var(--radius);
-  padding:20px;
-  position:relative;
-  overflow:hidden;
-  transition:transform .2s,box-shadow .2s;
-  cursor:default;
-}
-.stat-card::before{
-  content:'';
-  position:absolute;
-  top:0;right:0;
-  width:4px;height:100%;
-  background:var(--card-accent,var(--accent));
-  border-radius:0 var(--radius) var(--radius) 0;
-}
-.stat-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
-.stat-icon{font-size:28px;margin-bottom:12px}
-.stat-value{font-size:32px;font-weight:800;color:var(--text-primary);line-height:1}
-.stat-label{font-size:12px;color:var(--text-muted);margin-top:6px}
-.stat-sub{font-size:11px;color:var(--text-secondary);margin-top:4px}
+    /* ═══════════════════════════════════════════
+       Header
+    ═══════════════════════════════════════════ */
+    header {
+      background:    var(--clr-primary);
+      color:         #fff;
+      padding:       28px 24px 24px;
+      text-align:    center;
+      border-bottom: 4px solid var(--clr-primary-lt);
+    }
+    header h1  { font-size: 1.55rem; font-weight: 700; margin-bottom: 6px; }
+    header p   { font-size: .9rem;  opacity: .82; }
+    header .ts { font-size: .78rem; opacity: .7;  margin-top: 8px; direction: ltr; }
 
-/* ══════════════════════════════════════════════════
-   گرید چارت‌ها
-══════════════════════════════════════════════════ */
-.charts-grid{
-  display:grid;
-  grid-template-columns:1fr 2fr;
-  gap:16px;
-  margin-bottom:24px;
-}
-.charts-grid-3{
-  display:grid;
-  grid-template-columns:repeat(3,1fr);
-  gap:16px;
-  margin-bottom:24px;
-}
-.chart-card{
-  background:var(--bg-card);
-  border:1px solid var(--border);
-  border-radius:var(--radius);
-  padding:20px;
-}
-.chart-title{
-  font-size:14px;
-  font-weight:600;
-  color:var(--text-primary);
-  margin-bottom:16px;
-  display:flex;
-  align-items:center;
-  gap:8px;
-}
-.chart-wrap{position:relative;height:220px}
+    /* ═══════════════════════════════════════════
+       Layout
+    ═══════════════════════════════════════════ */
+    main {
+      max-width: 1100px;
+      margin:    0 auto;
+      padding:   28px 16px 0;
+    }
 
-/* ══════════════════════════════════════════════════
-   اخبار
-══════════════════════════════════════════════════ */
-.section-header{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  margin-bottom:16px;
-}
-.section-title{font-size:15px;font-weight:700;color:var(--text-primary)}
-.btn-sm{
-  background:var(--bg-secondary);
-  border:1px solid var(--border);
-  border-radius:var(--radius-sm);
-  padding:6px 14px;
-  font-family:'Vazirmatn',sans-serif;
-  font-size:12px;
-  color:var(--text-secondary);
-  cursor:pointer;
-  transition:all .2s;
-}
-.btn-sm:hover{border-color:var(--accent);color:var(--accent)}
-.btn-primary{
-  background:var(--accent);
-  border-color:var(--accent);
-  color:#fff;
-}
-.btn-primary:hover{background:#16a34a}
+    .grid-2 {
+      display:               grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap:                   20px;
+    }
 
-.news-list{display:flex;flex-direction:column;gap:12px}
-.news-card{
-  background:var(--bg-card);
-  border:1px solid var(--border);
-  border-radius:var(--radius);
-  padding:16px;
-  display:flex;
-  gap:14px;
-  transition:border-color .2s,transform .2s;
-  cursor:pointer;
-}
-.news-card:hover{border-color:var(--accent);transform:translateX(-2px)}
-.news-card.critical{border-color:#ef4444;border-width:2px}
-.news-img{
-  width:80px;height:60px;
-  border-radius:var(--radius-sm);
-  object-fit:cover;
-  flex-shrink:0;
-  background:var(--bg-secondary);
-}
-.news-img-placeholder{
-  width:80px;height:60px;
-  border-radius:var(--radius-sm);
-  background:var(--bg-secondary);
-  display:flex;align-items:center;justify-content:center;
-  font-size:24px;
-  flex-shrink:0;
-}
-.news-body{flex:1;min-width:0}
-.news-meta{
-  display:flex;
-  align-items:center;
-  gap:8px;
-  margin-bottom:6px;
-  flex-wrap:wrap;
-}
-.badge{
-  display:inline-flex;align-items:center;gap:4px;
-  padding:2px 8px;
-  border-radius:20px;
-  font-size:11px;
-  font-weight:600;
-}
-.badge-critical{background:#fef2f2;color:#ef4444;border:1px solid #fecaca}
-.badge-normal{background:#f0fdf4;color:#16a34a;border:1px solid #bbf7d0}
-[data-theme="dark"] .badge-critical{background:#450a0a;color:#fca5a5;border-color:#7f1d1d}
-[data-theme="dark"] .badge-normal{background:#052e16;color:#86efac;border-color:#14532d}
-.badge-cat{background:var(--bg-secondary);color:var(--text-secondary);border:1px solid var(--border)}
-.news-title{
-  font-size:14px;font-weight:600;
-  color:var(--text-primary);
-  margin-bottom:6px;
-  line-height:1.5;
-  display:-webkit-box;
-  -webkit-line-clamp:2;
-  -webkit-box-orient:vertical;
-  overflow:hidden;
-}
-.news-summary{
-  font-size:12px;color:var(--text-secondary);
-  display:-webkit-box;
-  -webkit-line-clamp:2;
-  -webkit-box-orient:vertical;
-  overflow:hidden;
-  line-height:1.5;
-}
-.news-footer{
-  display:flex;
-  align-items:center;
-  gap:12px;
-  margin-top:8px;
-  font-size:11px;
-  color:var(--text-muted);
-}
-.score-pill{
-  background:var(--bg-secondary);
-  border:1px solid var(--border);
-  border-radius:20px;
-  padding:1px 8px;
-  font-size:11px;
-  font-weight:600;
-}
+    /* ═══════════════════════════════════════════
+       کارت عمومی
+    ═══════════════════════════════════════════ */
+    .card {
+      background:    var(--clr-card);
+      border-radius: var(--radius);
+      border:        1px solid var(--clr-border);
+      box-shadow:    var(--shadow);
+      padding:       20px 22px;
+      margin-bottom: 20px;
+    }
+    .card h2 {
+      font-size:     1.05rem;
+      font-weight:   600;
+      color:         var(--clr-primary);
+      margin-bottom: 14px;
+      padding-bottom:8px;
+      border-bottom: 2px solid var(--clr-border);
+      display:       flex;
+      align-items:   center;
+      gap:           8px;
+    }
 
-/* ══════════════════════════════════════════════════
-   بارگذاری
-══════════════════════════════════════════════════ */
-.loading{
-  display:flex;flex-direction:column;
-  align-items:center;justify-content:center;
-  padding:60px 20px;
-  gap:16px;
-  color:var(--text-muted);
-}
-.spinner{
-  width:40px;height:40px;
-  border:3px solid var(--border);
-  border-top-color:var(--accent);
-  border-radius:50%;
-  animation:spin .8s linear infinite;
-}
-@keyframes spin{to{transform:rotate(360deg)}}
-.empty-state{
-  text-align:center;
-  padding:60px 20px;
-  color:var(--text-muted);
-}
-.empty-state .icon{font-size:48px;margin-bottom:16px}
+    /* ═══════════════════════════════════════════
+       بج وضعیت
+    ═══════════════════════════════════════════ */
+    .badge {
+      display:       inline-block;
+      padding:       3px 10px;
+      border-radius: 20px;
+      font-size:     .78rem;
+      font-weight:   600;
+    }
+    .badge-ok   { background: #d5f5e3; color: var(--clr-ok);   }
+    .badge-warn { background: #fdebd0; color: var(--clr-warn);  }
+    .badge-crit { background: #fadbd8; color: var(--clr-crit);  }
+    .badge-skip { background: #eaecee; color: var(--clr-muted); }
 
-/* ══════════════════════════════════════════════════
-   آمار اجرا
-══════════════════════════════════════════════════ */
-.runs-table{width:100%;border-collapse:collapse}
-.runs-table th,.runs-table td{
-  padding:10px 14px;
-  text-align:right;
-  border-bottom:1px solid var(--border);
-  font-size:13px;
-}
-.runs-table th{color:var(--text-muted);font-weight:600;background:var(--bg-secondary)}
-.runs-table td{color:var(--text-primary)}
-.runs-table tr:last-child td{border-bottom:none}
-.runs-table tr:hover td{background:var(--bg-secondary)}
-.status-ok{color:#22c55e;font-weight:700}
-.status-err{color:#ef4444;font-weight:700}
+    /* ═══════════════════════════════════════════
+       جدول وضعیت
+    ═══════════════════════════════════════════ */
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    thead th {
+      background:  var(--clr-primary);
+      color:       #fff;
+      padding:     9px 12px;
+      font-weight: 600;
+      text-align:  right;
+    }
+    tbody tr:nth-child(even) { background: #f5f9fd; }
+    tbody td { padding: 9px 12px; border-bottom: 1px solid var(--clr-border); }
 
-/* ══════════════════════════════════════════════════
-   فیلترها
-══════════════════════════════════════════════════ */
-.filter-bar{
-  display:flex;gap:8px;flex-wrap:wrap;
-  margin-bottom:16px;
-}
-.filter-btn{
-  padding:6px 14px;
-  background:var(--bg-card);
-  border:1px solid var(--border);
-  border-radius:20px;
-  font-family:'Vazirmatn',sans-serif;
-  font-size:12px;
-  color:var(--text-secondary);
-  cursor:pointer;
-  transition:all .2s;
-}
-.filter-btn:hover,.filter-btn.active{
-  background:var(--accent);
-  border-color:var(--accent);
-  color:#fff;
-}
-.search-box{
-  flex:1;min-width:200px;
-  padding:8px 14px;
-  background:var(--bg-card);
-  border:1px solid var(--border);
-  border-radius:20px;
-  font-family:'Vazirmatn',sans-serif;
-  font-size:13px;
-  color:var(--text-primary);
-  outline:none;
-  transition:border-color .2s;
-}
-.search-box:focus{border-color:var(--accent)}
+    /* ═══════════════════════════════════════════
+       Stat box
+    ═══════════════════════════════════════════ */
+    .stat-row {
+      display:   flex;
+      flex-wrap: wrap;
+      gap:       12px;
+      margin:    4px 0;
+    }
+    .stat-box {
+      flex:          1 1 120px;
+      background:    var(--clr-bg);
+      border:        1px solid var(--clr-border);
+      border-radius: 8px;
+      padding:       12px 14px;
+      text-align:    center;
+    }
+    .stat-box .num  { font-size: 1.7rem; font-weight: 700; color: var(--clr-primary); }
+    .stat-box .lbl  { font-size: .75rem; color: var(--clr-muted); margin-top: 4px; }
 
-/* ══════════════════════════════════════════════════
-   مرکز بحران
-══════════════════════════════════════════════════ */
-.crisis-empty{
-  text-align:center;padding:80px 20px;
-  color:var(--text-muted);
-}
-.crisis-card{
-  background:linear-gradient(135deg,#450a0a,#7f1d1d);
-  border:2px solid #ef4444;
-  border-radius:var(--radius);
-  padding:20px;
-  margin-bottom:16px;
-}
-.crisis-title{
-  font-size:16px;font-weight:700;
-  color:#fca5a5;margin-bottom:12px;
-}
-.pr-grid{
-  display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
-  gap:12px;margin-top:12px;
-}
-.pr-field{
-  background:rgba(0,0,0,.3);
-  border-radius:var(--radius-sm);
-  padding:12px;
-}
-.pr-field-label{
-  font-size:11px;color:#94a3b8;
-  margin-bottom:4px;font-weight:600;
-}
-.pr-field-value{font-size:13px;color:#f1f5f9;line-height:1.5}
+    /* ═══════════════════════════════════════════
+       کارت گزارش
+    ═══════════════════════════════════════════ */
+    .report-card {
+      background:    var(--clr-morning);
+      border:        1px solid #a9dfbf;
+      border-radius: 8px;
+      padding:       14px 16px;
+      margin-bottom: 10px;
+    }
+    .report-card.evening { background: var(--clr-evening); border-color: #f9e79f; }
+    .report-card h3      { font-size: .92rem; font-weight: 600; margin-bottom: 6px; }
+    .report-card p       { font-size: .82rem; color: var(--clr-muted); line-height: 1.6; }
 
-/* ══════════════════════════════════════════════════
-   AI تحلیل
-══════════════════════════════════════════════════ */
-.ai-card{
-  background:var(--bg-card);
-  border:1px solid var(--border);
-  border-radius:var(--radius);
-  padding:20px;
-  margin-bottom:16px;
-}
-.ai-header{
-  display:flex;align-items:center;gap:10px;
-  margin-bottom:14px;
-}
-.ai-badge{
-  background:linear-gradient(135deg,#4f46e5,#7c3aed);
-  color:#fff;padding:3px 10px;
-  border-radius:20px;font-size:11px;font-weight:700;
-}
+    /* ═══════════════════════════════════════════
+       Progress bar سهمیه
+    ═══════════════════════════════════════════ */
+    .progress-wrap { background: #e8edf2; border-radius: 20px; height: 14px; overflow: hidden; margin: 8px 0; }
+    .progress-bar  { height: 100%; border-radius: 20px; background: var(--clr-primary-lt); transition: width .4s; }
+    .progress-bar.warn { background: var(--clr-warn); }
+    .progress-bar.crit { background: var(--clr-crit); }
 
-/* ══════════════════════════════════════════════════
-   مدیریت پاسخ
-══════════════════════════════════════════════════ */
-.draft-card{
-  background:var(--bg-card);
-  border:1px solid var(--border);
-  border-radius:var(--radius);
-  padding:20px;margin-bottom:16px;
-}
-.draft-textarea{
-  width:100%;
-  min-height:120px;
-  background:var(--bg-secondary);
-  border:1px solid var(--border);
-  border-radius:var(--radius-sm);
-  padding:12px;
-  font-family:'Vazirmatn',sans-serif;
-  font-size:13px;
-  color:var(--text-primary);
-  resize:vertical;
-  outline:none;
-  transition:border-color .2s;
-  line-height:1.6;
-}
-.draft-textarea:focus{border-color:var(--accent)}
+    /* ═══════════════════════════════════════════
+       Loading / Error
+    ═══════════════════════════════════════════ */
+    .loader {
+      text-align: center;
+      padding:    40px;
+      color:      var(--clr-muted);
+      font-size:  .9rem;
+    }
+    .error-msg {
+      color:         var(--clr-crit);
+      font-size:     .82rem;
+      padding:       10px;
+      background:    #fadbd8;
+      border-radius: 6px;
+      margin-top:    8px;
+    }
 
-/* ══════════════════════════════════════════════════
-   آمار پیشرفته
-══════════════════════════════════════════════════ */
-.advanced-grid{
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  gap:16px;margin-bottom:24px;
-}
+    /* ═══════════════════════════════════════════
+       Footer
+    ═══════════════════════════════════════════ */
+    footer {
+      text-align:  center;
+      margin-top:  40px;
+      font-size:   .78rem;
+      color:       var(--clr-muted);
+      padding:     0 16px;
+    }
+    footer a { color: var(--clr-primary-lt); text-decoration: none; }
 
-/* ══════════════════════════════════════════════════
-   نوار وضعیت
-══════════════════════════════════════════════════ */
-.status-bar{
-  background:var(--bg-secondary);
-  border-top:1px solid var(--border);
-  padding:8px 24px;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  font-size:11px;
-  color:var(--text-muted);
-  position:fixed;bottom:0;left:0;right:0;
-  z-index:50;
-}
-.status-dot{
-  width:8px;height:8px;
-  border-radius:50%;
-  background:var(--accent);
-  display:inline-block;
-  margin-left:6px;
-  animation:pulse 2s infinite;
-}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
-
-/* ══════════════════════════════════════════════════
-   صفحه‌بندی
-══════════════════════════════════════════════════ */
-.pagination{
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:8px;
-  margin-top:20px;
-}
-.page-btn{
-  width:36px;height:36px;
-  background:var(--bg-card);
-  border:1px solid var(--border);
-  border-radius:var(--radius-sm);
-  display:flex;align-items:center;justify-content:center;
-  cursor:pointer;
-  font-size:13px;
-  color:var(--text-secondary);
-  transition:all .2s;
-}
-.page-btn:hover,.page-btn.active{
-  background:var(--accent);
-  border-color:var(--accent);
-  color:#fff;
-}
-.page-btn:disabled{opacity:.4;cursor:not-allowed}
-
-/* ══════════════════════════════════════════════════
-   ریسپانسیو
-══════════════════════════════════════════════════ */
-@media(max-width:900px){
-  .charts-grid{grid-template-columns:1fr}
-  .charts-grid-3{grid-template-columns:1fr}
-  .advanced-grid{grid-template-columns:1fr}
-  .header-nav{display:none}
-  .mobile-menu-btn{display:flex!important}
-}
-@media(max-width:600px){
-  .stats-grid{grid-template-columns:1fr 1fr}
-  .main{padding:16px}
-  .news-img,.news-img-placeholder{display:none}
-  .clock-box{display:none}
-}
-.mobile-menu-btn{display:none}
-
-/* ══════════════════════════════════════════════════
-   منوی موبایل
-══════════════════════════════════════════════════ */
-.mobile-nav{
-  display:none;
-  background:var(--bg-secondary);
-  border-bottom:1px solid var(--border);
-  padding:12px 24px;
-  gap:8px;
-  flex-wrap:wrap;
-}
-.mobile-nav.open{display:flex}
-
-/* ══════════════════════════════════════════════════
-   فاصله پایین (نوار وضعیت)
-══════════════════════════════════════════════════ */
-.page-content{padding-bottom:48px}
-
-/* بنر بروزرسانی */
-.refresh-bar{
-  background:var(--bg-secondary);
-  border:1px solid var(--border);
-  border-radius:var(--radius);
-  padding:10px 16px;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  margin-bottom:16px;
-  font-size:12px;
-  color:var(--text-muted);
-}
-.refresh-bar span{color:var(--accent)}
-</style>
+    /* ═══════════════════════════════════════════
+       Responsive
+    ═══════════════════════════════════════════ */
+    @media (max-width: 600px) {
+      header h1    { font-size: 1.2rem; }
+      .stat-box    { flex: 1 1 90px; }
+      table        { font-size: .78rem; }
+    }
+  </style>
 </head>
 <body>
 
-<!-- ══════════════════════════════════════════════
-     هدر
-══════════════════════════════════════════════ -->
-<header class="header">
-  <div class="header-inner">
-    <div class="logo">
-      <div class="logo-icon">🌿</div>
-      <div class="logo-text">
-        <h1>پایش هوشمند محیط‌زیست</h1>
-        <p>سازمان حفاظت محیط‌زیست ایران</p>
-      </div>
-    </div>
-
-    <nav class="header-nav" id="mainNav">
-      <button class="nav-btn active" onclick="showPage('dashboard')">📊 داشبورد اصلی</button>
-      <button class="nav-btn" onclick="showPage('monitor')">📰 مانیتورینگ <span class="nav-badge" id="navBadgeMonitor">0</span></button>
-      <button class="nav-btn" onclick="showPage('crisis')">🚨 مرکز بحران <span class="nav-badge" id="navBadgeCrisis">0</span></button>
-      <button class="nav-btn" onclick="showPage('aianalysis')">🤖 تحلیل AI روزانه</button>
-      <button class="nav-btn" onclick="showPage('drafts')">✍️ مدیریت پاسخ</button>
-      <button class="nav-btn" onclick="showPage('stats')">📈 آمار پیشرفته</button>
-    </nav>
-
-    <div class="header-tools">
-      <div class="clock-box">
-        <div id="clockTime" style="font-size:16px;font-weight:700">--:--:--</div>
-        <div class="clock-date" id="clockDate">در حال بارگذاری...</div>
-      </div>
-      <div class="icon-btn" onclick="toggleTheme()" title="تغییر تم">☀️</div>
-      <div class="icon-btn" onclick="refreshData()" title="بروزرسانی" id="refreshBtn">🔄</div>
-      <div class="icon-btn mobile-menu-btn" onclick="toggleMobileMenu()">☰</div>
-    </div>
-  </div>
+<!-- ══════════════════════════════════════════════════
+     HEADER
+══════════════════════════════════════════════════ -->
+<header>
+  <h1>🌿 سامانه پایش هوشمند رسانه‌ای</h1>
+  <p>سازمان حفاظت محیط زیست ایران — نسخه ۵.۱.۰</p>
+  <div class="ts" id="page-ts">در حال بارگذاری…</div>
 </header>
 
-<!-- منوی موبایل -->
-<div class="mobile-nav" id="mobileNav">
-  <button class="nav-btn active" onclick="showPage('dashboard');toggleMobileMenu()">📊 داشبورد</button>
-  <button class="nav-btn" onclick="showPage('monitor');toggleMobileMenu()">📰 اخبار</button>
-  <button class="nav-btn" onclick="showPage('crisis');toggleMobileMenu()">🚨 بحران</button>
-  <button class="nav-btn" onclick="showPage('aianalysis');toggleMobileMenu()">🤖 AI</button>
-  <button class="nav-btn" onclick="showPage('drafts');toggleMobileMenu()">✍️ پاسخ</button>
-  <button class="nav-btn" onclick="showPage('stats');toggleMobileMenu()">📈 آمار</button>
-</div>
+<main>
 
-<!-- ══════════════════════════════════════════════
-     محتوا
-══════════════════════════════════════════════ -->
-<main class="main">
-
-  <!-- ── صفحه ۱: داشبورد اصلی ── -->
-  <div class="page active page-content" id="page-dashboard">
-
-    <div class="refresh-bar">
-      <span>🔄 آخرین بروزرسانی: <span id="lastRefresh">در حال بارگذاری...</span></span>
-      <span>خودکار هر ۵ دقیقه | <span style="color:var(--accent)" id="nextRefresh"></span></span>
-    </div>
-
-    <!-- کارت‌های آماری -->
-    <div class="stats-grid" id="statsGrid">
-      <div class="stat-card" style="--card-accent:#3b82f6">
-        <div class="stat-icon">📰</div>
-        <div class="stat-value" id="st-total">—</div>
-        <div class="stat-label">کل اخبار پایش‌شده</div>
-        <div class="stat-sub" id="st-total-sub">در حال بارگذاری...</div>
-      </div>
-      <div class="stat-card" style="--card-accent:#ef4444">
-        <div class="stat-icon">🚨</div>
-        <div class="stat-value" id="st-critical">—</div>
-        <div class="stat-label">اخبار بحرانی</div>
-        <div class="stat-sub" id="st-critical-sub">—</div>
-      </div>
-      <div class="stat-card" style="--card-accent:#8b5cf6">
-        <div class="stat-icon">🤖</div>
-        <div class="stat-value" id="st-ai">—</div>
-        <div class="stat-label">تحلیل AI انجام‌شده</div>
-        <div class="stat-sub">تحلیل کامل ۹ فیلد PR</div>
-      </div>
-      <div class="stat-card" style="--card-accent:#f97316">
-        <div class="stat-icon">📡</div>
-        <div class="stat-value" id="st-sources">—</div>
-        <div class="stat-label">منابع خبری فعال</div>
-        <div class="stat-sub">منبع فعال RSS</div>
-      </div>
-      <div class="stat-card" style="--card-accent:#22c55e">
-        <div class="stat-icon">📅</div>
-        <div class="stat-value" id="st-today">—</div>
-        <div class="stat-label">اخبار امروز</div>
-        <div class="stat-sub">در ۲۴ ساعت گذشته</div>
-      </div>
-      <div class="stat-card" style="--card-accent:#f59e0b">
-        <div class="stat-icon">⚡</div>
-        <div class="stat-value" id="st-avg-score">—</div>
-        <div class="stat-label">میانگین امتیاز</div>
-        <div class="stat-sub">میانگین امتیاز فیلتر</div>
-      </div>
-    </div>
-
-    <!-- چارت‌ها -->
-    <div class="charts-grid">
-      <div class="chart-card">
-        <div class="chart-title">🏷️ توزیع دسته‌بندی</div>
-        <div class="chart-wrap"><canvas id="chartCategory"></canvas></div>
-      </div>
-      <div class="chart-card">
-        <div class="chart-title">📈 روند ۷ روز گذشته</div>
-        <div class="chart-wrap"><canvas id="chartTrend"></canvas></div>
-      </div>
-    </div>
-
-    <div class="charts-grid">
-      <div class="chart-card">
-        <div class="chart-title">📡 فعال‌ترین منابع</div>
-        <div class="chart-wrap"><canvas id="chartSources"></canvas></div>
-      </div>
-      <div class="chart-card">
-        <div class="chart-title">⏰ توزیع ساعتی اخبار</div>
-        <div class="chart-wrap"><canvas id="chartHourly"></canvas></div>
-      </div>
-    </div>
-
-    <!-- آخرین اخبار -->
-    <div class="section-header">
-      <div class="section-title">🕐 آخرین اخبار دریافتی</div>
-      <button class="btn-sm" onclick="showPage('monitor')">مشاهده همه ←</button>
-    </div>
-    <div id="recentNews"><div class="loading"><div class="spinner"></div>در حال بارگذاری...</div></div>
-
-    <!-- آمار اجراها -->
-    <div class="section-header" style="margin-top:24px">
-      <div class="section-title">⚙️ وضعیت آخرین اجراها</div>
-    </div>
-    <div class="chart-card">
-      <div id="runsTableWrap">
-        <div class="loading"><div class="spinner"></div>در حال بارگذاری...</div>
-      </div>
-    </div>
+  <!-- ══════ وضعیت کلی ══════ -->
+  <div class="card">
+    <h2>🔍 وضعیت کلی سامانه</h2>
+    <div id="overall-status" class="loader">در حال خواندن داده‌ها…</div>
   </div>
 
-  <!-- ── صفحه ۲: مانیتورینگ اخبار ── -->
-  <div class="page page-content" id="page-monitor">
-    <div class="section-header">
-      <div class="section-title">📰 مانیتورینگ اخبار</div>
-      <span id="monitorCount" style="font-size:12px;color:var(--text-muted)"></span>
-    </div>
-
-    <div class="filter-bar">
-      <input type="text" class="search-box" id="searchBox" placeholder="جستجو در عناوین..." oninput="applyFilters()">
-      <button class="filter-btn active" data-filter="all" onclick="setFilter(this,'all')">همه</button>
-      <button class="filter-btn" data-filter="critical" onclick="setFilter(this,'critical')">🚨 بحرانی</button>
-      <button class="filter-btn" data-filter="air_water_soil" onclick="setFilter(this,'air_water_soil')">🌬️ آلودگی</button>
-      <button class="filter-btn" data-filter="wildlife" onclick="setFilter(this,'wildlife')">🐆 حیات وحش</button>
-      <button class="filter-btn" data-filter="water_wetlands" onclick="setFilter(this,'water_wetlands')">🌊 آب</button>
-      <button class="filter-btn" data-filter="climate" onclick="setFilter(this,'climate')">🌡️ اقلیم</button>
-      <button class="filter-btn" data-filter="forests" onclick="setFilter(this,'forests')">🌲 جنگل</button>
-      <button class="filter-btn" data-filter="policy" onclick="setFilter(this,'policy')">🏛️ سیاست</button>
-      <button class="filter-btn" data-filter="sustainable" onclick="setFilter(this,'sustainable')">♻️ پایدار</button>
-    </div>
-
-    <div id="monitorNews"><div class="loading"><div class="spinner"></div>در حال بارگذاری...</div></div>
-    <div id="monitorPagination" class="pagination"></div>
+  <!-- ══════ آمار لحظه‌ای ══════ -->
+  <div class="card">
+    <h2>📊 آمار پایش</h2>
+    <div id="stats-boxes" class="loader">در حال بارگذاری…</div>
   </div>
 
-  <!-- ── صفحه ۳: مرکز بحران ── -->
-  <div class="page page-content" id="page-crisis">
-    <div class="section-header">
-      <div class="section-title">🚨 مرکز فرماندهی بحران</div>
-    </div>
-    <div id="crisisContent"><div class="loading"><div class="spinner"></div>در حال بارگذاری...</div></div>
-  </div>
+  <div class="grid-2">
 
-  <!-- ── صفحه ۴: تحلیل AI روزانه ── -->
-  <div class="page page-content" id="page-aianalysis">
-    <div class="section-header">
-      <div class="section-title">🤖 تحلیل هوش مصنوعی</div>
+    <!-- ══════ آخرین گزارشات ══════ -->
+    <div class="card">
+      <h2>📂 آخرین گزارش‌های مدیریتی</h2>
+      <div id="reports-list" class="loader">در حال بارگذاری…</div>
     </div>
-    <div id="aiContent"><div class="loading"><div class="spinner"></div>در حال بارگذاری...</div></div>
-  </div>
 
-  <!-- ── صفحه ۵: مدیریت پاسخ ── -->
-  <div class="page page-content" id="page-drafts">
-    <div class="section-header">
-      <div class="section-title">✍️ مدیریت پیش‌نویس پاسخ</div>
-      <button class="btn-sm btn-primary" onclick="saveDraft()">💾 ذخیره</button>
+    <!-- ══════ سلامت منابع ══════ -->
+    <div class="card">
+      <h2>📡 وضعیت منابع خبری</h2>
+      <div id="sources-status" class="loader">در حال بارگذاری…</div>
     </div>
-    <div id="draftsContent"></div>
-  </div>
 
-  <!-- ── صفحه ۶: آمار پیشرفته ── -->
-  <div class="page page-content" id="page-stats">
-    <div class="section-header">
-      <div class="section-title">📈 آمار پیشرفته سیستم</div>
+  </div><!-- /grid-2 -->
+
+  <div class="grid-2">
+
+    <!-- ══════ سهمیه AI ══════ -->
+    <div class="card">
+      <h2>🤖 سهمیه هوش مصنوعی</h2>
+      <div id="ai-quota" class="loader">در حال بارگذاری…</div>
     </div>
-    <div class="advanced-grid">
-      <div class="chart-card">
-        <div class="chart-title">📊 توزیع فوریت (AI)</div>
-        <div class="chart-wrap"><canvas id="chartUrgency"></canvas></div>
-      </div>
-      <div class="chart-card">
-        <div class="chart-title">💬 توزیع احساس خبری</div>
-        <div class="chart-wrap"><canvas id="chartSentiment"></canvas></div>
-      </div>
+
+    <!-- ══════ موضوعات trending ══════ -->
+    <div class="card">
+      <h2>🔥 موضوعات داغ</h2>
+      <div id="topics-list" class="loader">در حال بارگذاری…</div>
     </div>
-    <div class="chart-card" style="margin-bottom:16px">
-      <div class="chart-title">📅 ۳۰ روز گذشته</div>
-      <div class="chart-wrap" style="height:260px"><canvas id="chart30days"></canvas></div>
-    </div>
-    <div id="statsDetails"></div>
+
+  </div><!-- /grid-2 -->
+
+  <!-- ══════ جدول اخبار بحرانی ══════ -->
+  <div class="card">
+    <h2>🚨 اخبار بحرانی اخیر</h2>
+    <div id="critical-news" class="loader">در حال بارگذاری…</div>
   </div>
 
 </main>
 
-<!-- نوار وضعیت -->
-<div class="status-bar">
-  <div><span class="status-dot"></span> سیستم فعال</div>
-  <div id="statusInfo">در حال اتصال...</div>
-  <div>v4.0 | سازمان حفاظت محیط‌زیست</div>
-</div>
+<footer>
+  <p>
+    داده‌ها از مخزن GitHub بارگذاری می‌شوند &mdash;
+    آخرین به‌روزرسانی: <span id="footer-ts">—</span>
+    &nbsp;|&nbsp;
+    <a href="https://github.com" target="_blank">مخزن کد</a>
+  </p>
+</footer>
 
+<!-- ══════════════════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════════════════ -->
 <script>
-// ══════════════════════════════════════════════════════════════════
-//  تنظیمات — URL های داده
-// ══════════════════════════════════════════════════════════════════
-const REPO   = 'mehranfa2000/iran-env-news-bot';
-const BRANCH = 'main';
-const BASE   = `https://raw.githubusercontent.com/${REPO}/${BRANCH}`;
+"use strict";
 
-function rawUrl(path) {
-  // cache-busting با timestamp
-  return `${BASE}/${path}?t=${Math.floor(Date.now()/60000)}`;
+/* ─── ابزارهای پایه ───────────────────────────────── */
+
+const $ = id => document.getElementById(id);
+
+function escHtml(s) {
+  if (s == null) return "—";
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 }
 
-const JSON_URL       = () => rawUrl('data/news.json');
-const STATS_URL      = () => rawUrl('data/run_stats.json');
-const ANALYSIS_URL   = () => rawUrl('data/daily_analysis.json');
-
-// ══════════════════════════════════════════════════════════════════
-//  دسته‌بندی‌ها
-// ══════════════════════════════════════════════════════════════════
-const CATS = {
-  air_water_soil: { label:'آلودگی هوا، آب و خاک', emoji:'🌬️', color:'#ef4444' },
-  wildlife:       { label:'حیات وحش و تنوع زیستی', emoji:'🐆', color:'#f97316' },
-  water_wetlands: { label:'تالاب‌ها، دریاها و آب', emoji:'🌊', color:'#3b82f6' },
-  climate:        { label:'تغییر اقلیم', emoji:'🌡️', color:'#8b5cf6' },
-  forests:        { label:'جنگل‌ها و منابع طبیعی', emoji:'🌲', color:'#22c55e' },
-  policy:         { label:'سیاست‌ها و سازمان', emoji:'🏛️', color:'#64748b' },
-  sustainable:    { label:'توسعه پایدار', emoji:'♻️', color:'#10b981' },
-};
-
-function catInfo(key) {
-  return CATS[key] || { label: key||'نامشخص', emoji:'🌿', color:'#64748b' };
+function badge(status) {
+  const map = {
+    ok:       ["badge-ok",   "✅ سالم"],
+    warn:     ["badge-warn", "⚠️ هشدار"],
+    critical: ["badge-crit", "🔴 بحرانی"],
+    skip:     ["badge-skip", "⏭ رد شد"],
+  };
+  const [cls, lbl] = map[status] || ["badge-skip", status];
+  return `<span class="badge ${cls}">${lbl}</span>`;
 }
 
-// ══════════════════════════════════════════════════════════════════
-//  داده‌ها
-// ══════════════════════════════════════════════════════════════════
-let allNews    = [];
-let runStats   = [];
-let dailyAI    = null;
-let charts     = {};
-let currentPage = 1;
-let currentFilter = 'all';
-let searchQuery   = '';
-const PAGE_SIZE   = 15;
-
-// ══════════════════════════════════════════════════════════════════
-//  بارگذاری داده‌ها
-// ══════════════════════════════════════════════════════════════════
-async function fetchJSON(url) {
-  const r = await fetch(url, { cache: 'no-store' });
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  const text = await r.text();
-  if (!text.trim()) return null;
-  return JSON.parse(text);
+function fa(n) {
+  if (n == null || n === "" || n === undefined) return "—";
+  return String(n).replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]);
 }
 
-async function loadAll() {
-  setStatus('در حال بارگذاری...');
+function fetchJson(url) {
+  return fetch(url + "?_=" + Date.now())
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+}
+
+function errBox(msg) {
+  return `<div class="error-msg">⚠️ ${escHtml(msg)}</div>`;
+}
+
+/* ─── تبدیل زمان UTC به شمسی ─────────────────────── */
+function isoToTehranStr(iso) {
+  if (!iso) return "—";
   try {
-    // بارگذاری موازی
-    const [news, stats, analysis] = await Promise.allSettled([
-      fetchJSON(JSON_URL()),
-      fetchJSON(STATS_URL()),
-      fetchJSON(ANALYSIS_URL()),
-    ]);
-
-    if (news.status === 'fulfilled' && Array.isArray(news.value)) {
-      allNews = news.value;
-    } else {
-      allNews = [];
-    }
-
-    if (stats.status === 'fulfilled' && Array.isArray(stats.value)) {
-      runStats = stats.value;
-    } else {
-      runStats = [];
-    }
-
-    if (analysis.status === 'fulfilled') {
-      dailyAI = analysis.value;
-    }
-
-    renderAll();
-    setStatus(`${allNews.length} خبر بارگذاری شد`);
-    document.getElementById('lastRefresh').textContent = shamsiNow();
-
-  } catch(e) {
-    setStatus('خطا در اتصال: ' + e.message);
-    console.error(e);
-  }
+    const d = new Date(iso);
+    return d.toLocaleString("fa-IR", { timeZone: "Asia/Tehran" });
+  } catch { return iso; }
 }
 
-function renderAll() {
-  renderStats();
-  renderCharts();
-  renderRecentNews();
-  renderRunsTable();
-  renderMonitor();
-  renderCrisis();
-  renderAI();
-  renderDrafts();
-  renderAdvancedStats();
-  updateNavBadges();
+/* ─── timestamp صفحه ─────────────────────────────── */
+function setPageTs() {
+  const now = new Date().toLocaleString("fa-IR", { timeZone: "Asia/Tehran" });
+  $("page-ts").textContent = "بارگذاری: " + now;
+  $("footer-ts").textContent = now;
 }
 
-// ══════════════════════════════════════════════════════════════════
-//  محاسبه آمار از news.json
-// ══════════════════════════════════════════════════════════════════
-function getStats() {
-  const total    = allNews.length;
-  const critical = allNews.filter(n => n.critical).length;
-  const aiDone   = allNews.filter(n => n.pr_analysis || n.ai_summary).length;
-  const sources  = new Set(allNews.map(n => n.source)).size;
+/* ══════════════════════════════════════════════════
+   بارگذاری و رندر هر بخش
+══════════════════════════════════════════════════ */
 
-  // اخبار امروز — بر اساس shamsi_date یا published_at
-  const todayShamsi = getShamsiToday();
-  const today = allNews.filter(n => {
-    if (n.shamsi_date) return n.shamsi_date.startsWith(todayShamsi);
-    if (n.published_at) {
-      const d = new Date(n.published_at);
-      const now = new Date();
-      return now - d < 86400000;
-    }
-    return false;
-  }).length;
+/* ─── ۱. وضعیت کلی از run_stats.json ────────────── */
+async function loadOverallStatus() {
+  const el = $("overall-status");
+  try {
+    const data = await fetchJson("data/run_stats.json");
+    const runs = data.runs || [];
+    const last = runs[runs.length - 1] || {};
 
-  const avgScore = total > 0
-    ? (allNews.reduce((s,n) => s + (n.score||0), 0) / total).toFixed(1)
-    : 0;
+    const statusIcon =
+      last.status === "success" ? "✅" :
+      last.status === "partial" ? "⚠️" :
+      last.status === "failed"  ? "🔴" : "❓";
 
-  return { total, critical, aiDone, sources, today, avgScore };
-}
+    const statusLabel =
+      last.status === "success" ? "موفق" :
+      last.status === "partial" ? "جزئی" :
+      last.status === "failed"  ? "ناموفق" : last.status || "نامشخص";
 
-function getShamsiToday() {
-  // تبدیل ساده — تاریخ شمسی امروز (فرمت YYYY/MM/DD)
-  // از shamsi_date اخبار موجود استفاده می‌کنیم
-  if (allNews.length > 0) {
-    const sorted = [...allNews].sort((a,b) =>
-      new Date(b.published_at||0) - new Date(a.published_at||0)
-    );
-    const newest = sorted[0].shamsi_date || '';
-    return newest.substring(0,10); // YYYY/MM/DD
-  }
-  return '';
-}
-
-function renderStats() {
-  const s = getStats();
-  setText('st-total', s.total);
-  setText('st-total-sub', `ذخیره‌شده در سیستم`);
-  setText('st-critical', s.critical);
-  setText('st-critical-sub', total => `${s.total > 0 ? ((s.critical/s.total)*100).toFixed(1) : 0}٪ از کل اخبار`);
-  document.getElementById('st-critical-sub').textContent =
-    `${s.total > 0 ? ((s.critical/s.total)*100).toFixed(1) : 0}٪ از کل اخبار`;
-  setText('st-ai', s.aiDone);
-  setText('st-sources', s.sources);
-  setText('st-today', s.today);
-  setText('st-avg-score', s.avgScore);
-}
-
-function setText(id, val) {
-  const el = document.getElementById(id);
-  if (el) el.textContent = val;
-}
-
-// ══════════════════════════════════════════════════════════════════
-//  چارت‌ها
-// ══════════════════════════════════════════════════════════════════
-const CHART_DEFAULTS = {
-  plugins: { legend: { labels: { font: { family:'Vazirmatn' }, color:'#94a3b8' } } },
-  scales: {
-    x: { ticks: { font:{family:'Vazirmatn'}, color:'#94a3b8' }, grid:{color:'#1e293b'} },
-    y: { ticks: { font:{family:'Vazirmatn'}, color:'#94a3b8' }, grid:{color:'#1e293b'} }
-  }
-};
-
-function destroyChart(key) {
-  if (charts[key]) { charts[key].destroy(); delete charts[key]; }
-}
-
-function renderCharts() {
-  renderCategoryChart();
-  renderTrendChart();
-  renderSourcesChart();
-  renderHourlyChart();
-}
-
-function renderCategoryChart() {
-  destroyChart('category');
-  const counts = {};
-  allNews.forEach(n => {
-    const c = n.category || 'policy';
-    counts[c] = (counts[c]||0) + 1;
-  });
-  if (!Object.keys(counts).length) return;
-
-  const labels = Object.keys(counts).map(k => catInfo(k).emoji + ' ' + catInfo(k).label);
-  const data   = Object.values(counts);
-  const colors = Object.keys(counts).map(k => catInfo(k).color);
-
-  const ctx = document.getElementById('chartCategory');
-  if (!ctx) return;
-  charts['category'] = new Chart(ctx, {
-    type: 'doughnut',
-    data: { labels, datasets:[{ data, backgroundColor:colors, borderWidth:2, borderColor:'#0f172a' }] },
-    options: {
-      responsive:true, maintainAspectRatio:false,
-      plugins:{
-        legend:{ position:'right', labels:{font:{family:'Vazirmatn',size:11}, color:'#94a3b8', boxWidth:12 } }
-      }
-    }
-  });
-}
-
-function renderTrendChart() {
-  destroyChart('trend');
-  // ساخت داده ۷ روز گذشته بر اساس published_at
-  const days = {};
-  const labels = [];
-  for(let i=6; i>=0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const key = d.toISOString().substring(0,10);
-    days[key] = 0;
-    labels.push(key.substring(5)); // MM-DD
-  }
-  allNews.forEach(n => {
-    if (!n.published_at) return;
-    const key = n.published_at.substring(0,10);
-    if (key in days) days[key]++;
-  });
-
-  const ctx = document.getElementById('chartTrend');
-  if (!ctx) return;
-  charts['trend'] = new Chart(ctx, {
-    type:'line',
-    data:{
-      labels,
-      datasets:[{
-        label:'اخبار روزانه',
-        data: Object.values(days),
-        borderColor:'#22c55e',
-        backgroundColor:'rgba(34,197,94,.15)',
-        fill:true, tension:.4,
-        pointBackgroundColor:'#22c55e', pointRadius:4,
-      }]
-    },
-    options:{
-      responsive:true, maintainAspectRatio:false,
-      plugins:{ legend:{ labels:{font:{family:'Vazirmatn'}, color:'#94a3b8'} } },
-      scales:{
-        x:{ ticks:{font:{family:'Vazirmatn'}, color:'#94a3b8'}, grid:{color:'rgba(255,255,255,.05)'} },
-        y:{ ticks:{font:{family:'Vazirmatn'}, color:'#94a3b8'}, grid:{color:'rgba(255,255,255,.05)'}, beginAtZero:true }
-      }
-    }
-  });
-}
-
-function renderSourcesChart() {
-  destroyChart('sources');
-  const counts = {};
-  allNews.forEach(n => {
-    const src = (n.source||'نامشخص').replace(/ — .*/, '').trim();
-    counts[src] = (counts[src]||0) + 1;
-  });
-  const sorted = Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,8);
-  const ctx = document.getElementById('chartSources');
-  if (!ctx) return;
-  charts['sources'] = new Chart(ctx, {
-    type:'bar',
-    data:{
-      labels: sorted.map(x=>x[0]),
-      datasets:[{
-        label:'تعداد خبر',
-        data: sorted.map(x=>x[1]),
-        backgroundColor:'rgba(59,130,246,.7)',
-        borderColor:'#3b82f6', borderWidth:1,
-      }]
-    },
-    options:{
-      indexAxis:'y',
-      responsive:true, maintainAspectRatio:false,
-      plugins:{ legend:{ display:false } },
-      scales:{
-        x:{ ticks:{font:{family:'Vazirmatn'}, color:'#94a3b8'}, grid:{color:'rgba(255,255,255,.05)'}, beginAtZero:true },
-        y:{ ticks:{font:{family:'Vazirmatn'}, color:'#94a3b8', font:{size:11}}, grid:{display:false} }
-      }
-    }
-  });
-}
-
-function renderHourlyChart() {
-  destroyChart('hourly');
-  const hours = new Array(24).fill(0);
-  allNews.forEach(n => {
-    if (!n.published_at) return;
-    try {
-      const h = new Date(n.published_at).getHours();
-      hours[h]++;
-    } catch(e) {}
-  });
-  const ctx = document.getElementById('chartHourly');
-  if (!ctx) return;
-  charts['hourly'] = new Chart(ctx, {
-    type:'bar',
-    data:{
-      labels: hours.map((_,i)=> i + ':00'),
-      datasets:[{
-        label:'اخبار',
-        data: hours,
-        backgroundColor: hours.map((_,i) =>
-          i>=8&&i<=20 ? 'rgba(34,197,94,.7)' : 'rgba(100,116,139,.4)'
-        ),
-        borderRadius:3,
-      }]
-    },
-    options:{
-      responsive:true, maintainAspectRatio:false,
-      plugins:{ legend:{display:false} },
-      scales:{
-        x:{ ticks:{font:{family:'Vazirmatn',size:9}, color:'#94a3b8'}, grid:{display:false} },
-        y:{ ticks:{font:{family:'Vazirmatn'}, color:'#94a3b8'}, grid:{color:'rgba(255,255,255,.05)'}, beginAtZero:true }
-      }
-    }
-  });
-}
-
-// ══════════════════════════════════════════════════════════════════
-//  رندر اخبار
-// ══════════════════════════════════════════════════════════════════
-function newsCardHTML(n) {
-  const cat  = catInfo(n.category);
-  const img  = n.image_url
-    ? `<img class="news-img" src="${esc(n.image_url)}" onerror="this.style.display='none'" alt="">`
-    : `<div class="news-img-placeholder">${cat.emoji}</div>`;
-
-  const critBadge = n.critical
-    ? `<span class="badge badge-critical">🚨 بحرانی</span>` : '';
-  const aiTag = (n.pr_analysis || n.ai_summary)
-    ? `<span class="badge" style="background:#1e1b4b;color:#a5b4fc;border:1px solid #3730a3">🤖 AI</span>` : '';
-
-  const summary = n.ai_summary || n.summary || '';
-  const date    = n.shamsi_date || (n.published_at ? n.published_at.substring(0,10) : '');
-
-  return `
-  <div class="news-card ${n.critical?'critical':''}" onclick="window.open('${esc(n.link)}','_blank')">
-    ${img}
-    <div class="news-body">
-      <div class="news-meta">
-        ${critBadge}
-        <span class="badge badge-cat">${cat.emoji} ${cat.label}</span>
-        ${aiTag}
-      </div>
-      <div class="news-title">${esc(n.title)}</div>
-      ${summary ? `<div class="news-summary">${esc(summary)}</div>` : ''}
-      <div class="news-footer">
-        <span>📡 ${esc(n.source||'')}</span>
-        <span>🗓 ${esc(date)}</span>
-        <span class="score-pill">امتیاز: ${n.score||0}</span>
-      </div>
-    </div>
-  </div>`;
-}
-
-function renderRecentNews() {
-  const el = document.getElementById('recentNews');
-  if (!el) return;
-  const sorted = [...allNews].sort((a,b) =>
-    new Date(b.published_at||0) - new Date(a.published_at||0)
-  ).slice(0,5);
-
-  if (!sorted.length) {
-    el.innerHTML = `<div class="empty-state"><div class="icon">📭</div><p>هنوز خبری دریافت نشده</p></div>`;
-    return;
-  }
-  el.innerHTML = `<div class="news-list">${sorted.map(newsCardHTML).join('')}</div>`;
-}
-
-// ══════════════════════════════════════════════════════════════════
-//  جدول اجراها
-// ══════════════════════════════════════════════════════════════════
-function renderRunsTable() {
-  const el = document.getElementById('runsTableWrap');
-  if (!el) return;
-  if (!runStats.length) {
-    el.innerHTML = `<div class="empty-state"><div class="icon">📊</div><p>آماری موجود نیست</p></div>`;
-    return;
-  }
-
-  const rows = runStats.slice(0,10).map(r => {
-    const start  = r.start_time ? r.start_time.substring(0,16).replace('T',' ') : '—';
-    const dur    = r.duration_seconds ? `${r.duration_seconds}s` : '—';
-    const ok     = r.success !== false;
-    return `<tr>
-      <td>${start}</td>
-      <td>${r.total_collected||0}</td>
-      <td>${r.filtered_articles||0}</td>
-      <td>${r.sent_count||0}</td>
-      <td>${(r.ai_analyzed||0)+(r.ai_summarized||0)}</td>
-      <td>${dur}</td>
-      <td class="${ok?'status-ok':'status-err'}">${ok?'✅ موفق':'❌ خطا'}</td>
-    </tr>`;
-  }).join('');
-
-  el.innerHTML = `
-  <div style="overflow-x:auto">
-  <table class="runs-table">
-    <thead><tr>
-      <th>زمان اجرا</th><th>جمع‌آوری</th><th>فیلتر</th>
-      <th>ارسال</th><th>AI</th><th>مدت</th><th>وضعیت</th>
-    </tr></thead>
-    <tbody>${rows}</tbody>
-  </table>
-  </div>`;
-}
-
-// ══════════════════════════════════════════════════════════════════
-//  مانیتورینگ — با فیلتر و صفحه‌بندی
-// ══════════════════════════════════════════════════════════════════
-function getFiltered() {
-  let list = [...allNews];
-
-  if (currentFilter === 'critical') {
-    list = list.filter(n => n.critical);
-  } else if (currentFilter !== 'all') {
-    list = list.filter(n => n.category === currentFilter);
-  }
-
-  if (searchQuery) {
-    const q = searchQuery.toLowerCase();
-    list = list.filter(n =>
-      (n.title||'').toLowerCase().includes(q) ||
-      (n.summary||'').toLowerCase().includes(q) ||
-      (n.source||'').toLowerCase().includes(q)
-    );
-  }
-
-  list.sort((a,b) => new Date(b.published_at||0) - new Date(a.published_at||0));
-  return list;
-}
-
-function renderMonitor() {
-  const el = document.getElementById('monitorNews');
-  if (!el) return;
-
-  const list    = getFiltered();
-  const total   = list.length;
-  const pages   = Math.ceil(total / PAGE_SIZE);
-  currentPage   = Math.min(currentPage, pages||1);
-  const start   = (currentPage-1) * PAGE_SIZE;
-  const slice   = list.slice(start, start+PAGE_SIZE);
-
-  document.getElementById('monitorCount').textContent =
-    `${total} خبر`;
-
-  if (!slice.length) {
-    el.innerHTML = `<div class="empty-state"><div class="icon">🔍</div><p>خبری یافت نشد</p></div>`;
-  } else {
-    el.innerHTML = `<div class="news-list">${slice.map(newsCardHTML).join('')}</div>`;
-  }
-
-  renderPagination(pages);
-}
-
-function renderPagination(pages) {
-  const el = document.getElementById('monitorPagination');
-  if (!el) return;
-  if (pages <= 1) { el.innerHTML=''; return; }
-
-  let html = '';
-  html += `<button class="page-btn" onclick="goPage(${currentPage-1})" ${currentPage===1?'disabled':''}>‹</button>`;
-  for(let i=1;i<=pages;i++) {
-    if (i===1||i===pages||Math.abs(i-currentPage)<=2) {
-      html += `<button class="page-btn ${i===currentPage?'active':''}" onclick="goPage(${i})">${i}</button>`;
-    } else if (Math.abs(i-currentPage)===3) {
-      html += `<span style="color:var(--text-muted)">…</span>`;
-    }
-  }
-  html += `<button class="page-btn" onclick="goPage(${currentPage+1})" ${currentPage===pages?'disabled':''}>›</button>`;
-  el.innerHTML = html;
-}
-
-function goPage(p) {
-  currentPage = p;
-  renderMonitor();
-  document.getElementById('page-monitor').scrollTo(0,0);
-}
-
-function setFilter(btn, filter) {
-  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
-  btn.classList.add('active');
-  currentFilter = filter;
-  currentPage   = 1;
-  renderMonitor();
-}
-
-function applyFilters() {
-  searchQuery = document.getElementById('searchBox').value;
-  currentPage = 1;
-  renderMonitor();
-}
-
-// ══════════════════════════════════════════════════════════════════
-//  مرکز بحران
-// ══════════════════════════════════════════════════════════════════
-function renderCrisis() {
-  const el = document.getElementById('crisisContent');
-  if (!el) return;
-  const critical = allNews.filter(n => n.critical)
-    .sort((a,b) => new Date(b.published_at||0) - new Date(a.published_at||0));
-
-  if (!critical.length) {
     el.innerHTML = `
-    <div class="crisis-empty">
-      <div style="font-size:64px">🛡️</div>
-      <h2 style="color:var(--text-secondary);margin:16px 0 8px">هیچ خبر بحرانی فعالی وجود ندارد</h2>
-      <p style="color:var(--text-muted)">سیستم در حال پایش مداوم منابع خبری است</p>
-    </div>`;
-    return;
+      <table>
+        <thead>
+          <tr>
+            <th>وضعیت آخرین اجرا</th>
+            <th>زمان اجرا (تهران)</th>
+            <th>مدت (ثانیه)</th>
+            <th>خبر جدید</th>
+            <th>ارسال موفق</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>${statusIcon} ${escHtml(statusLabel)}</td>
+            <td>${isoToTehranStr(last.finished_utc)}</td>
+            <td>${fa(last.duration_seconds)}</td>
+            <td>${fa(last.articles_new)}</td>
+            <td>${fa(last.sent_ok)}</td>
+          </tr>
+        </tbody>
+      </table>
+      ${last.error_message ? `<div class="error-msg">خطا: ${escHtml(last.error_message)}</div>` : ""}
+    `;
+  } catch (e) {
+    el.innerHTML = errBox("فایل run_stats.json یافت نشد: " + e.message);
   }
-
-  el.innerHTML = critical.map(n => {
-    const pr = n.pr_analysis || {};
-    const prFields = n.pr_analysis ? `
-    <div class="pr-grid">
-      ${prFieldHTML('🔴 حساسیت', pr.sensitivity)}
-      ${prFieldHTML('💬 احساس', pr.sentiment)}
-      ${prFieldHTML('⏰ فوریت', pr.urgency)}
-      ${prFieldHTML('📡 خطر رسانه‌ای', pr.media_risk)}
-      ${prFieldHTML('⚡ اقدام فوری', pr.action)}
-      ${prFieldHTML('👥 ذی‌نفعان', pr.stakeholders)}
-      ${prFieldHTML('📝 خلاصه تحلیل', pr.summary)}
-      ${prFieldHTML('✉️ پیش‌نویس پاسخ', pr.draft_response)}
-    </div>` : '<p style="color:#94a3b8;font-size:13px;margin-top:8px">تحلیل AI برای این خبر انجام نشده</p>';
-
-    return `
-    <div class="crisis-card">
-      <div class="crisis-title">🚨 ${esc(n.title)}</div>
-      <div style="font-size:12px;color:#94a3b8;margin-bottom:8px">
-        📡 ${esc(n.source||'')} | 🗓 ${esc(n.shamsi_date||'')} | ⚡ امتیاز: ${n.score||0}
-      </div>
-      ${n.summary ? `<p style="color:#cbd5e1;font-size:13px;margin-bottom:12px">${esc(n.summary)}</p>` : ''}
-      ${prFields}
-      <div style="margin-top:12px">
-        <a href="${esc(n.link)}" target="_blank"
-           style="color:#60a5fa;font-size:13px;text-decoration:none">
-          📖 مطالعه کامل خبر ←
-        </a>
-      </div>
-    </div>`;
-  }).join('');
 }
 
-function prFieldHTML(label, value) {
-  if (!value) return '';
-  return `
-  <div class="pr-field">
-    <div class="pr-field-label">${label}</div>
-    <div class="pr-field-value">${esc(String(value))}</div>
-  </div>`;
-}
-
-// ══════════════════════════════════════════════════════════════════
-//  تحلیل AI
-// ══════════════════════════════════════════════════════════════════
-function renderAI() {
-  const el = document.getElementById('aiContent');
-  if (!el) return;
-
-  const analyzed = allNews.filter(n => n.pr_analysis || n.ai_summary)
-    .sort((a,b) => new Date(b.published_at||0) - new Date(a.published_at||0));
-
-  if (!analyzed.length) {
-    el.innerHTML = `<div class="empty-state"><div class="icon">🤖</div>
-      <p>هنوز تحلیل AI انجام نشده است</p>
-      <p style="font-size:12px;margin-top:8px">تحلیل کامل فقط برای اخبار بحرانی (امتیاز ≥ ۱۵) انجام می‌شود</p>
-    </div>`;
-    return;
-  }
-
-  el.innerHTML = analyzed.map(n => {
-    const pr = n.pr_analysis || {};
-    const isFullAI = !!n.pr_analysis;
-    return `
-    <div class="ai-card">
-      <div class="ai-header">
-        <span class="ai-badge">${isFullAI ? '🧠 تحلیل کامل PR' : '📝 خلاصه AI'}</span>
-        ${n.critical ? '<span class="badge badge-critical">🚨 بحرانی</span>' : ''}
-        <span style="font-size:12px;color:var(--text-muted)">${esc(n.shamsi_date||'')}</span>
-      </div>
-      <div class="news-title" style="margin-bottom:12px">${esc(n.title)}</div>
-      ${n.ai_summary ? `<div style="background:var(--bg-secondary);border-radius:8px;padding:12px;font-size:13px;color:var(--text-secondary);margin-bottom:12px">🤖 ${esc(n.ai_summary)}</div>` : ''}
-      ${isFullAI ? `<div class="pr-grid" style="background:var(--bg-secondary);border-radius:8px;padding:12px">
-        ${Object.entries({
-          sensitivity:'🔴 حساسیت', sentiment:'💬 احساس',
-          urgency:'⏰ فوریت', media_risk:'📡 خطر رسانه‌ای',
-          action:'⚡ اقدام', risk_factors:'⚠️ عوامل خطر',
-        }).map(([k,l]) => pr[k] ? `
-          <div class="pr-field">
-            <div class="pr-field-label">${l}</div>
-            <div class="pr-field-value">${esc(String(pr[k]))}</div>
-          </div>` : '').join('')}
-      </div>` : ''}
-      <div style="margin-top:10px;font-size:12px;color:var(--text-muted)">
-        📡 ${esc(n.source||'')} |
-        <a href="${esc(n.link)}" target="_blank" style="color:var(--accent2)">مطالعه خبر</a>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-// ══════════════════════════════════════════════════════════════════
-//  مدیریت پاسخ
-// ══════════════════════════════════════════════════════════════════
-function renderDrafts() {
-  const el = document.getElementById('draftsContent');
-  if (!el) return;
-  const critical = allNews.filter(n => n.critical).slice(0,5);
-
-  el.innerHTML = critical.map((n,i) => {
-    const key = 'draft_' + n.uid;
-    const saved = localStorage.getItem(key) || (n.pr_analysis?.draft_response || '');
-    return `
-    <div class="draft-card">
-      <div style="font-size:13px;font-weight:600;margin-bottom:4px;color:var(--text-primary)">
-        🚨 ${esc(n.title)}
-      </div>
-      <div style="font-size:11px;color:var(--text-muted);margin-bottom:12px">
-        ${esc(n.source||'')} | ${esc(n.shamsi_date||'')}
-      </div>
-      <textarea class="draft-textarea" id="draft-${i}"
-        placeholder="پیش‌نویس پاسخ رسمی سازمان..."
-      >${esc(saved)}</textarea>
-      <div style="display:flex;gap:8px;margin-top:8px">
-        <button class="btn-sm btn-primary"
-          onclick="saveSingleDraft('${n.uid}','draft-${i}')">💾 ذخیره</button>
-        <button class="btn-sm"
-          onclick="copyDraft('draft-${i}')">📋 کپی</button>
-        <button class="btn-sm" style="color:#ef4444"
-          onclick="clearDraft('${n.uid}','draft-${i}')">🗑 پاک</button>
-      </div>
-    </div>`;
-  }).join('') || `<div class="empty-state"><div class="icon">✍️</div><p>خبر بحرانی برای تهیه پاسخ وجود ندارد</p></div>`;
-}
-
-function saveDraft() {
-  allNews.filter(n=>n.critical).slice(0,5).forEach((n,i) => {
-    const el = document.getElementById('draft-'+i);
-    if (el) localStorage.setItem('draft_'+n.uid, el.value);
-  });
-  alert('✅ همه پیش‌نویس‌ها ذخیره شدند');
-}
-
-function saveSingleDraft(uid, elId) {
-  const el = document.getElementById(elId);
-  if (el) { localStorage.setItem('draft_'+uid, el.value); alert('✅ ذخیره شد'); }
-}
-
-function copyDraft(elId) {
-  const el = document.getElementById(elId);
-  if (el) { navigator.clipboard.writeText(el.value); alert('📋 کپی شد'); }
-}
-
-function clearDraft(uid, elId) {
-  localStorage.removeItem('draft_'+uid);
-  const el = document.getElementById(elId);
-  if (el) el.value = '';
-}
-
-// ══════════════════════════════════════════════════════════════════
-//  آمار پیشرفته
-// ══════════════════════════════════════════════════════════════════
-function renderAdvancedStats() {
-  renderUrgencyChart();
-  renderSentimentChart();
-  render30DaysChart();
-  renderStatsDetails();
-}
-
-function renderUrgencyChart() {
-  destroyChart('urgency');
-  const counts = { 'فوری':0, '۲۴ ساعت':0, 'هفتگی':0 };
-  allNews.forEach(n => {
-    const u = n.pr_analysis?.urgency;
-    if (u && counts[u] !== undefined) counts[u]++;
-  });
-  if (!Object.values(counts).some(v=>v>0)) return;
-  const ctx = document.getElementById('chartUrgency');
-  if (!ctx) return;
-  charts['urgency'] = new Chart(ctx, {
-    type:'doughnut',
-    data:{
-      labels: Object.keys(counts),
-      datasets:[{ data:Object.values(counts),
-        backgroundColor:['#ef4444','#f59e0b','#22c55e'],
-        borderWidth:2, borderColor:'#0f172a' }]
-    },
-    options:{ responsive:true, maintainAspectRatio:false,
-      plugins:{ legend:{ labels:{font:{family:'Vazirmatn'}, color:'#94a3b8'} } } }
-  });
-}
-
-function renderSentimentChart() {
-  destroyChart('sentiment');
-  const counts = { 'منفی':0, 'خنثی':0, 'مثبت':0 };
-  allNews.forEach(n => {
-    const s = n.pr_analysis?.sentiment;
-    if (s && counts[s] !== undefined) counts[s]++;
-  });
-  if (!Object.values(counts).some(v=>v>0)) return;
-  const ctx = document.getElementById('chartSentiment');
-  if (!ctx) return;
-  charts['sentiment'] = new Chart(ctx, {
-    type:'doughnut',
-    data:{
-      labels: Object.keys(counts),
-      datasets:[{ data:Object.values(counts),
-        backgroundColor:['#ef4444','#64748b','#22c55e'],
-        borderWidth:2, borderColor:'#0f172a' }]
-    },
-    options:{ responsive:true, maintainAspectRatio:false,
-      plugins:{ legend:{ labels:{font:{family:'Vazirmatn'}, color:'#94a3b8'} } } }
-  });
-}
-
-function render30DaysChart() {
-  destroyChart('30days');
-  const days = {};
-  const labels = [];
-  for(let i=29; i>=0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate()-i);
-    const key = d.toISOString().substring(0,10);
-    days[key] = 0;
-    labels.push(i===0?'امروز': key.substring(5));
-  }
-  allNews.forEach(n => {
-    if (!n.published_at) return;
-    const key = n.published_at.substring(0,10);
-    if (key in days) days[key]++;
-  });
-  const ctx = document.getElementById('chart30days');
-  if (!ctx) return;
-  charts['30days'] = new Chart(ctx, {
-    type:'bar',
-    data:{
-      labels,
-      datasets:[{
-        label:'اخبار روزانه',
-        data: Object.values(days),
-        backgroundColor:'rgba(59,130,246,.6)',
-        borderColor:'#3b82f6', borderWidth:1,
-        borderRadius:3,
-      }]
-    },
-    options:{
-      responsive:true, maintainAspectRatio:false,
-      plugins:{ legend:{display:false} },
-      scales:{
-        x:{ ticks:{font:{family:'Vazirmatn',size:9}, color:'#94a3b8', maxRotation:45}, grid:{display:false} },
-        y:{ ticks:{font:{family:'Vazirmatn'}, color:'#94a3b8'}, grid:{color:'rgba(255,255,255,.05)'}, beginAtZero:true }
-      }
-    }
-  });
-}
-
-function renderStatsDetails() {
-  const el = document.getElementById('statsDetails');
-  if (!el) return;
-  const s = getStats();
-  el.innerHTML = `
-  <div class="chart-card">
-    <div class="chart-title">📋 آمار کلی سیستم</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-top:8px">
-      ${statRow('کل اخبار ذخیره‌شده', s.total)}
-      ${statRow('اخبار بحرانی', s.critical)}
-      ${statRow('تحلیل AI انجام‌شده', s.aiDone)}
-      ${statRow('منابع فعال', s.sources)}
-      ${statRow('اخبار امروز', s.today)}
-      ${statRow('میانگین امتیاز', s.avgScore)}
-      ${statRow('کل اجراهای ثبت‌شده', runStats.length)}
-      ${statRow('اجراهای موفق', runStats.filter(r=>r.success!==false).length)}
-    </div>
-  </div>`;
-}
-
-function statRow(label, value) {
-  return `<div style="display:flex;justify-content:space-between;padding:10px;background:var(--bg-secondary);border-radius:8px">
-    <span style="color:var(--text-secondary);font-size:13px">${label}</span>
-    <span style="font-weight:700;color:var(--text-primary)">${value}</span>
-  </div>`;
-}
-
-// ══════════════════════════════════════════════════════════════════
-//  بج‌های ناوبری
-// ══════════════════════════════════════════════════════════════════
-function updateNavBadges() {
-  const monitor  = document.getElementById('navBadgeMonitor');
-  const crisis   = document.getElementById('navBadgeCrisis');
-  if (monitor) monitor.textContent = allNews.length;
-  if (crisis)  crisis.textContent  = allNews.filter(n=>n.critical).length;
-}
-
-// ══════════════════════════════════════════════════════════════════
-//  مدیریت صفحات
-// ══════════════════════════════════════════════════════════════════
-function showPage(id) {
-  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
-  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
-  document.getElementById('page-'+id)?.classList.add('active');
-  document.querySelectorAll(`[onclick*="${id}"]`).forEach(b=>b.classList.add('active'));
-}
-
-// ══════════════════════════════════════════════════════════════════
-//  تم
-// ══════════════════════════════════════════════════════════════════
-function toggleTheme() {
-  const html = document.documentElement;
-  const isDark = html.getAttribute('data-theme') === 'dark';
-  html.setAttribute('data-theme', isDark ? 'light' : 'dark');
-  document.querySelector('.icon-btn[onclick="toggleTheme()"]').textContent = isDark ? '🌙' : '☀️';
-  localStorage.setItem('theme', isDark ? 'light' : 'dark');
-}
-
-function loadTheme() {
-  const saved = localStorage.getItem('theme') || 'dark';
-  document.documentElement.setAttribute('data-theme', saved);
-  const btn = document.querySelector('.icon-btn[onclick="toggleTheme()"]');
-  if (btn) btn.textContent = saved === 'dark' ? '☀️' : '🌙';
-}
-
-// ══════════════════════════════════════════════════════════════════
-//  ساعت تهران
-// ══════════════════════════════════════════════════════════════════
-function updateClock() {
+/* ─── ۲. آمار کلی از news.json ───────────────────── */
+async function loadStats() {
+  const el = $("stats-boxes");
   try {
-    const now = new Date(new Date().toLocaleString('en-US', {timeZone:'Asia/Tehran'}));
-    const hh = String(now.getHours()).padStart(2,'0');
-    const mm = String(now.getMinutes()).padStart(2,'0');
-    const ss = String(now.getSeconds()).padStart(2,'0');
-    document.getElementById('clockTime').textContent = `${hh}:${mm}:${ss}`;
-    document.getElementById('clockDate').textContent = shamsiNow();
-  } catch(e) {}
+    const data = await fetchJson("data/news.json");
+    const items = data.items || [];
+    const total    = items.length;
+    const critical = items.filter(i => i.is_critical_news).length;
+    const negative = items.filter(i => i.sentiment === "negative").length;
+    const positive = items.filter(i => i.sentiment === "positive").length;
+    const org      = items.filter(i => i.related_to_org).length;
+    const sent     = items.filter(i => i.sent_ok).length;
+
+    el.innerHTML = `
+      <div class="stat-row">
+        <div class="stat-box"><div class="num">${fa(total)}</div><div class="lbl">کل اخبار ذخیره‌شده</div></div>
+        <div class="stat-box"><div class="num" style="color:var(--clr-crit)">${fa(critical)}</div><div class="lbl">بحرانی</div></div>
+        <div class="stat-box"><div class="num" style="color:var(--clr-warn)">${fa(negative)}</div><div class="lbl">منفی</div></div>
+        <div class="stat-box"><div class="num" style="color:var(--clr-ok)">${fa(positive)}</div><div class="lbl">مثبت</div></div>
+        <div class="stat-box"><div class="num" style="color:var(--clr-primary)">${fa(org)}</div><div class="lbl">مرتبط با سازمان</div></div>
+        <div class="stat-box"><div class="num">${fa(sent)}</div><div class="lbl">ارسال‌شده</div></div>
+      </div>
+    `;
+  } catch (e) {
+    el.innerHTML = errBox("فایل news.json یافت نشد: " + e.message);
+  }
 }
 
-function shamsiNow() {
-  // تبدیل ساده گرگوری به شمسی
-  const now  = new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Tehran'}));
-  const gy   = now.getFullYear();
-  const gm   = now.getMonth()+1;
-  const gd   = now.getDate();
-  const [sy, sm, sd] = toJalali(gy, gm, gd);
-  const hh = String(now.getHours()).padStart(2,'0');
-  const mm = String(now.getMinutes()).padStart(2,'0');
-  return `${sy}/${String(sm).padStart(2,'0')}/${String(sd).padStart(2,'0')} | ${hh}:${mm}`;
-}
+/* ─── ۳. آخرین گزارش‌ها از archive_index.json ────── */
+async function loadReports() {
+  const el = $("reports-list");
+  try {
+    const data    = await fetchJson("data/reports/archive_index.json");
+    const entries = (data.entries || []).slice(-6).reverse();
 
-function toJalali(gy, gm, gd) {
-  const g2j = [-1,0,31,59,90,120,151,181,212,243,273,304,334];
-  const gy2 = gm > 2 ? gy+1 : gy;
-  const days = 355666 + (365*gy) + Math.floor((gy2+3)/4)
-    - Math.floor((gy2+99)/100) + Math.floor((gy2+399)/400) + gd + g2j[gm];
-  let jy = -1595 + 33*Math.floor(days/12053);
-  let jd = days % 12053;
-  jy += 4*Math.floor(jd/1461);
-  jd %= 1461;
-  if (jd >= 366) { jy += Math.floor((jd-1)/365); jd = (jd-1)%365; }
-  let jm, jdd;
-  for(jm=0; jm<11 && jd>=(jm<6?31:30); jm++) jd -= jm<6?31:30;
-  jm++; jdd = jd+1;
-  return [jy, jm, jdd];
-}
-
-// ══════════════════════════════════════════════════════════════════
-//  بروزرسانی خودکار
-// ══════════════════════════════════════════════════════════════════
-let autoRefreshTimer = 300; // 5 دقیقه
-
-function startAutoRefresh() {
-  setInterval(() => {
-    autoRefreshTimer--;
-    const el = document.getElementById('nextRefresh');
-    if (el) el.textContent = `بروزرسانی بعدی: ${autoRefreshTimer}s`;
-    if (autoRefreshTimer <= 0) {
-      autoRefreshTimer = 300;
-      refreshData();
+    if (!entries.length) {
+      el.innerHTML = "<p style='color:var(--clr-muted)'>هنوز گزارشی تولید نشده.</p>";
+      return;
     }
-  }, 1000);
+
+    el.innerHTML = entries.map(e => {
+      const isMorning = e.session === "morning";
+      const cls       = isMorning ? "" : "evening";
+      const icon      = isMorning ? "🌅" : "🌆";
+      const sessionFa = isMorning ? "صبح" : "عصر";
+      const aiIcon    = e.ai_used ? "🤖" : "📝";
+      const files     = [];
+      if (e.pdf_exists)  files.push("PDF");
+      if (e.docx_exists) files.push("Word");
+
+      return `
+        <div class="report-card ${cls}">
+          <h3>${icon} ${escHtml(e.shamsi_date)} — گزارش ${sessionFa} ${aiIcon}</h3>
+          <p>
+            📰 اخبار: ${fa(e.total_news)} |
+            🚨 بحرانی: ${fa(e.critical_news)} |
+            📉 منفی: ${fa(e.negative_news)}<br>
+            📎 فایل: ${files.join("، ") || "ندارد"} |
+            🕐 ${isoToTehranStr(e.generated_utc)}
+          </p>
+        </div>
+      `;
+    }).join("");
+
+  } catch (e) {
+    el.innerHTML = errBox("فایل archive_index.json یافت نشد: " + e.message);
+  }
 }
 
-async function refreshData() {
-  const btn = document.getElementById('refreshBtn');
-  if (btn) btn.style.animation = 'spin 1s linear infinite';
-  await loadAll();
-  if (btn) btn.style.animation = '';
-  autoRefreshTimer = 300;
+/* ─── ۴. سلامت منابع از source_health.json ───────── */
+async function loadSources() {
+  const el = $("sources-status");
+  try {
+    const data    = await fetchJson("data/source_health.json");
+    const sources = data.sources || {};
+    const all     = Object.values(sources);
+
+    const counts = { healthy: 0, degraded: 0, down: 0, unknown: 0 };
+    all.forEach(s => { counts[s.status] = (counts[s.status] || 0) + 1; });
+
+    const down     = all.filter(s => s.status === "down");
+    const degraded = all.filter(s => s.status === "degraded");
+
+    el.innerHTML = `
+      <div class="stat-row" style="margin-bottom:12px">
+        <div class="stat-box"><div class="num" style="color:var(--clr-ok)">${fa(counts.healthy)}</div><div class="lbl">سالم ✅</div></div>
+        <div class="stat-box"><div class="num" style="color:var(--clr-warn)">${fa(counts.degraded)}</div><div class="lbl">اختلال ⚠️</div></div>
+        <div class="stat-box"><div class="num" style="color:var(--clr-crit)">${fa(counts.down)}</div><div class="lbl">قطع 🔴</div></div>
+      </div>
+      ${down.length ? `<p style="font-size:.82rem;color:var(--clr-crit);margin-bottom:6px">🔴 قطع‌شده: ${down.map(s => escHtml(s.name)).join("، ")}</p>` : ""}
+      ${degraded.length ? `<p style="font-size:.82rem;color:var(--clr-warn)">⚠️ با اختلال: ${degraded.map(s => escHtml(s.name)).join("، ")}</p>` : ""}
+      ${!down.length && !degraded.length ? `<p style="color:var(--clr-ok);font-size:.88rem">✅ همه منابع سالم هستند.</p>` : ""}
+    `;
+  } catch (e) {
+    el.innerHTML = errBox("فایل source_health.json یافت نشد: " + e.message);
+  }
 }
 
-// ══════════════════════════════════════════════════════════════════
-//  وضعیت
-// ══════════════════════════════════════════════════════════════════
-function setStatus(msg) {
-  const el = document.getElementById('statusInfo');
-  if (el) el.textContent = msg;
+/* ─── ۵. سهمیه AI از usage.json ──────────────────── */
+async function loadQuota() {
+  const el = $("ai-quota");
+  try {
+    const data  = await fetchJson("data/usage.json");
+    const max   = 30;
+
+    // آخرین bucket (شمسی امروز)
+    const buckets = data.buckets || {};
+    const keys    = Object.keys(buckets).sort();
+    const todayKey = keys[keys.length - 1];
+    const today    = todayKey ? buckets[todayKey] : {};
+
+    const calls    = today.calls_success || 0;
+    const remaining = Math.max(0, max - calls);
+    const pct      = Math.round((remaining / max) * 100);
+    const barCls   = pct <= 10 ? "crit" : pct <= 25 ? "warn" : "";
+
+    el.innerHTML = `
+      <p style="font-size:.88rem;margin-bottom:6px">
+        🔋 باقی‌مانده: <strong>${fa(remaining)}</strong> از <strong>${fa(max)}</strong>
+      </p>
+      <div class="progress-wrap">
+        <div class="progress-bar ${barCls}" style="width:${pct}%"></div>
+      </div>
+      <p style="font-size:.78rem;color:var(--clr-muted);margin-top:6px">${fa(pct)}٪ باقی مانده</p>
+      <hr style="border:none;border-top:1px solid var(--clr-border);margin:10px 0"/>
+      <p style="font-size:.82rem">
+        📅 امروز: ${fa(calls)} فراخوانی |
+        💰 هزینه: $${((today.tokens_in || 0) * 0.10 / 1_000_000 + (today.tokens_out || 0) * 0.40 / 1_000_000).toFixed(4)}
+      </p>
+    `;
+  } catch (e) {
+    el.innerHTML = errBox("فایل usage.json یافت نشد: " + e.message);
+  }
 }
 
-// ══════════════════════════════════════════════════════════════════
-//  موبایل
-// ══════════════════════════════════════════════════════════════════
-function toggleMobileMenu() {
-  document.getElementById('mobileNav').classList.toggle('open');
+/* ─── ۶. موضوعات از topic_clusters.json ──────────── */
+async function loadTopics() {
+  const el = $("topics-list");
+  try {
+    const data     = await fetchJson("data/topic_clusters.json");
+    const clusters = data.clusters || [];
+    const active   = clusters
+      .filter(c => c.status === "active" || c.status === "trending")
+      .sort((a, b) => (b.total_count || 0) - (a.total_count || 0))
+      .slice(0, 8);
+
+    if (!active.length) {
+      el.innerHTML = "<p style='color:var(--clr-muted)'>موضوع فعالی ثبت نشده.</p>";
+      return;
+    }
+
+    el.innerHTML = `
+      <table>
+        <thead>
+          <tr><th>موضوع</th><th>وضعیت</th><th>تعداد</th></tr>
+        </thead>
+        <tbody>
+          ${active.map(c => {
+            const icon = c.status === "trending" ? "🔥" : "📌";
+            const stBadge = c.status === "trending"
+              ? `<span class="badge badge-crit">Trending</span>`
+              : `<span class="badge badge-ok">Active</span>`;
+            return `<tr>
+              <td>${icon} ${escHtml(c.label)}</td>
+              <td>${stBadge}</td>
+              <td>${fa(c.total_count)}</td>
+            </tr>`;
+          }).join("")}
+        </tbody>
+      </table>
+    `;
+  } catch (e) {
+    el.innerHTML = errBox("فایل topic_clusters.json یافت نشد: " + e.message);
+  }
 }
 
-// ══════════════════════════════════════════════════════════════════
-//  ابزار — escape HTML
-// ══════════════════════════════════════════════════════════════════
-function esc(str) {
-  return String(str||'')
-    .replace(/&/g,'&amp;')
-    .replace(/</g,'&lt;')
-    .replace(/>/g,'&gt;')
-    .replace(/"/g,'&quot;')
-    .replace(/'/g,'&#39;');
+/* ─── ۷. اخبار بحرانی از news.json ───────────────── */
+async function loadCriticalNews() {
+  const el = $("critical-news");
+  try {
+    const data  = await fetchJson("data/news.json");
+    const items = (data.items || [])
+      .filter(i => i.is_critical_news)
+      .sort((a, b) => new Date(b.published_dt || 0) - new Date(a.published_dt || 0))
+      .slice(0, 8);
+
+    if (!items.length) {
+      el.innerHTML = "<p style='color:var(--clr-ok)'>✅ هیچ خبر بحرانی در ذخیره‌گاه وجود ندارد.</p>";
+      return;
+    }
+
+    el.innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>عنوان</th>
+            <th>منبع</th>
+            <th>احساس</th>
+            <th>اولویت</th>
+            <th>زمان (تهران)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items.map(i => {
+            const sentIcon =
+              i.sentiment === "positive" ? "😊" :
+              i.sentiment === "negative" ? "😟" : "😐";
+            const priIcon =
+              i.priority === "high"     ? "🔴" :
+              i.priority === "medium"   ? "🟠" : "🟢";
+            const title = i.title || "";
+            const short = title.length > 55 ? title.slice(0, 55) + "…" : title;
+            return `<tr>
+              <td><a href="${escHtml(i.link)}" target="_blank" style="color:var(--clr-primary-lt);text-decoration:none">${escHtml(short)}</a></td>
+              <td>${escHtml(i.source_name || "")}</td>
+              <td>${sentIcon}</td>
+              <td>${priIcon}</td>
+              <td style="direction:ltr;font-size:.78rem">${isoToTehranStr(i.published_dt)}</td>
+            </tr>`;
+          }).join("")}
+        </tbody>
+      </table>
+    `;
+  } catch (e) {
+    el.innerHTML = errBox("فایل news.json یافت نشد: " + e.message);
+  }
 }
 
-// ══════════════════════════════════════════════════════════════════
-//  شروع
-// ══════════════════════════════════════════════════════════════════
-document.addEventListener('DOMContentLoaded', async () => {
-  loadTheme();
-  updateClock();
-  setInterval(updateClock, 1000);
-  await loadAll();
-  startAutoRefresh();
+/* ══════════════════════════════════════════════════
+   اجرای اصلی
+══════════════════════════════════════════════════ */
+document.addEventListener("DOMContentLoaded", () => {
+  setPageTs();
+
+  // بارگذاری موازی همه بخش‌ها
+  Promise.allSettled([
+    loadOverallStatus(),
+    loadStats(),
+    loadReports(),
+    loadSources(),
+    loadQuota(),
+    loadTopics(),
+    loadCriticalNews(),
+  ]);
+
+  // به‌روزرسانی خودکار هر ۵ دقیقه
+  setInterval(() => {
+    setPageTs();
+    Promise.allSettled([
+      loadOverallStatus(),
+      loadStats(),
+      loadReports(),
+      loadSources(),
+      loadQuota(),
+      loadTopics(),
+      loadCriticalNews(),
+    ]);
+  }, 5 * 60 * 1000);
 });
 </script>
+
 </body>
 </html>
