@@ -1,691 +1,309 @@
 # src/pdf_generator.py
-# -*- coding: utf-8 -*-
-"""
-PDF Generator (v5.1)
---------------------
-وظیفه: تولید گزارش مدیریتی به فرمت PDF از ReportData.
-
-ویژگی‌ها:
-- کتابخانه: reportlab==4.2.5 (رایگان، بدون وابستگی تجاری)
-- فونت فارسی: Vazirmatn-Regular.ttf / Vazirmatn-Bold.ttf (از assets/)
-- راست‌به‌چپ با arabic_reshaper + python-bidi
-- ساختار گزارش:
-    ۱. صفحه اول: لوگو + عنوان + اطلاعات بازه
-    ۲. خلاصه مدیریتی
-    ۳. آمار کمی (جدول)
-    ۴. تحلیل کیفی
-    ۵. ۵ خبر مهم
-    ۶. پیشنهاد اقدام
-    ۷. موضوعات پیگیری
-    ۸. وضعیت منابع (اختیاری)
-- fallback: اگر فونت یا ltr نبود، با فونت پیش‌فرض ادامه می‌دهد
-- atomic write: ابتدا در tmp می‌نویسد سپس جایگزین می‌کند
-
-نکته:
-- arabic_reshaper و python-bidi برای راست‌به‌چپ نیاز هستند.
-  اگر نصب نباشند، متن بدون reshape ارائه می‌شود (degraded mode).
-- وابستگی‌ها از requirements.txt مدیریت می‌شوند.
-"""
+# ECO INTELLIGENCE v5.1 — تولید گزارش PDF با ReportLab
 
 from __future__ import annotations
 
 import logging
 import os
-import tempfile
+from datetime import datetime
 from typing import List, Optional
 
-from .config import (
+from src.config import (
     ASSETS_DIR,
-    CATEGORY_MAP,
-    ORG_LOGO_PATH,
-    ORG_NAME,
-    ORG_REPORT_TITLE,
-    PDF_FONT_BOLD,
-    PDF_FONT_REGULAR,
+    FONT_BOLD_PATH,
+    FONT_REGULAR_PATH,
+    LOGO_PATH,
+    MORNING_DIR,
+    EVENING_DIR,
+    PDF_FONT_SIZE_BODY,
+    PDF_FONT_SIZE_H1,
+    PDF_FONT_SIZE_H2,
+    PDF_FONT_SIZE_TITLE,
+    REPORT_ORGANIZATION_NAME,
 )
-from .models import NewsItem, ReportData, ReportStats
-from .utils import (
-    gregorian_to_shamsi_full,
-    truncate,
-    utcnow,
-)
+from src.report_builder import ReportData
+from src.utils import _utcnow
 
-log = logging.getLogger(__name__)
-
-# ─────────────────────────────────────────────
-# وابستگی‌های اختیاری
-# ─────────────────────────────────────────────
-
-try:
-    import arabic_reshaper
-    from bidi.algorithm import get_display
-    _BIDI_OK = True
-except ImportError:
-    _BIDI_OK = False
-    log.warning("pdf_generator: arabic_reshaper/python-bidi نصب نیست — متن بدون RTL")
-
-try:
-    from reportlab.lib import colors
-    from reportlab.lib.enums import TA_CENTER, TA_RIGHT, TA_LEFT
-    from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-    from reportlab.lib.units import cm, mm
-    from reportlab.pdfbase import pdfmetrics
-    from reportlab.pdfbase.ttfonts import TTFont
-    from reportlab.platypus import (
-        HRFlowable,
-        Image,
-        PageBreak,
-        Paragraph,
-        SimpleDocTemplate,
-        Spacer,
-        Table,
-        TableStyle,
-    )
-    _RL_OK = True
-except ImportError:
-    _RL_OK = False
-    log.error("pdf_generator: reportlab نصب نیست — PDF غیرفعال")
+log = logging.getLogger("eco.pipeline.pdf_generator")
 
 
-# ─────────────────────────────────────────────
-# ثابت‌های صفحه
-# ─────────────────────────────────────────────
+# ══════════════════════════════════════════════════════════════════════
+#  تابع اصلی
+# ══════════════════════════════════════════════════════════════════════
 
-_PAGE_W, _PAGE_H = A4 if _RL_OK else (595, 842)
-_MARGIN          = 2.0 * cm if _RL_OK else 56
-_INNER_W         = _PAGE_W - 2 * _MARGIN
+def generate_pdf(report: ReportData) -> Optional[str]:
+    """
+    گزارش مدیریتی PDF می‌سازد.
 
-# رنگ‌ها
-_COLOR_PRIMARY   = colors.HexColor("#1a5276") if _RL_OK else None   # آبی تیره سازمانی
-_COLOR_SECONDARY = colors.HexColor("#2e86c1") if _RL_OK else None   # آبی روشن‌تر
-_COLOR_ACCENT    = colors.HexColor("#e74c3c") if _RL_OK else None   # قرمز بحرانی
-_COLOR_GOLD      = colors.HexColor("#d4ac0d") if _RL_OK else None   # طلایی (هدر جدول)
-_COLOR_LIGHT     = colors.HexColor("#eaf4fb") if _RL_OK else None   # پس‌زمینه سبک
-_COLOR_WHITE     = colors.white if _RL_OK else None
-_COLOR_BLACK     = colors.black if _RL_OK else None
-_COLOR_GRAY      = colors.HexColor("#7f8c8d") if _RL_OK else None
+    Args:
+        report: ReportData از report_builder
 
-# ─────────────────────────────────────────────
-# فونت
-# ─────────────────────────────────────────────
-
-_FONT_REG  = "Vazirmatn"
-_FONT_BOLD = "VazirmatnBold"
-_FONT_REGISTERED = False
-
-
-def _register_fonts() -> bool:
-    global _FONT_REGISTERED
-    if _FONT_REGISTERED:
-        return True
-    if not _RL_OK:
-        return False
-
-    reg_path  = PDF_FONT_REGULAR
-    bold_path = PDF_FONT_BOLD
-
-    if not (os.path.isfile(reg_path) and os.path.isfile(bold_path)):
-        log.warning(
-            "pdf_generator: فونت Vazirmatn یافت نشد — از Helvetica استفاده می‌شود\n"
-            "  Regular: %s\n  Bold: %s", reg_path, bold_path
+    Returns:
+        مسیر فایل PDF یا None در صورت خطا
+    """
+    try:
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib import colors
+        from reportlab.lib.styles import ParagraphStyle
+        from reportlab.lib.units import cm
+        from reportlab.platypus import (
+            SimpleDocTemplate, Paragraph, Spacer,
+            Table, TableStyle, HRFlowable, Image,
         )
-        return False
+        from reportlab.pdfbase import pdfmetrics
+        from reportlab.pdfbase.ttfonts import TTFont
+        import arabic_reshaper
+        from bidi.algorithm import get_display
 
-    try:
-        pdfmetrics.registerFont(TTFont(_FONT_REG, reg_path))
-        pdfmetrics.registerFont(TTFont(_FONT_BOLD, bold_path))
-        _FONT_REGISTERED = True
-        log.debug("pdf_generator: فونت Vazirmatn ثبت شد")
-        return True
-    except Exception as e:
-        log.warning("pdf_generator: ثبت فونت ناموفق — %s", e)
-        return False
+    except ImportError as exc:
+        log.error("کتابخانه PDF یافت نشد: %s", exc)
+        return None
 
+    # ── ثبت فونت ──────────────────────────────────────────────────────
+    _register_fonts(pdfmetrics, TTFont)
 
-def _fr() -> str:
-    """نام فونت regular (با fallback)."""
-    return _FONT_REG if _FONT_REGISTERED else "Helvetica"
+    # ── مسیر خروجی ───────────────────────────────────────────────────
+    out_dir  = MORNING_DIR if report.session == "morning" else EVENING_DIR
+    os.makedirs(out_dir, exist_ok=True)
 
+    timestamp = _utcnow().strftime("%Y%m%d_%H%M")
+    filename  = f"report_{report.session}_{timestamp}.pdf"
+    out_path  = os.path.join(out_dir, filename)
 
-def _fb() -> str:
-    """نام فونت bold (با fallback)."""
-    return _FONT_BOLD if _FONT_REGISTERED else "Helvetica-Bold"
-
-
-# ─────────────────────────────────────────────
-# متن RTL
-# ─────────────────────────────────────────────
-
-def _rtl(text: str) -> str:
-    """
-    آماده‌سازی متن فارسی برای ReportLab.
-    - reshape حروف عربی/فارسی
-    - اعمال bidi algorithm
-    """
-    if not text:
-        return ""
-    if not _BIDI_OK:
-        return text
-    try:
-        reshaped = arabic_reshaper.reshape(text)
-        return get_display(reshaped)
-    except Exception:
-        return text
-
-
-def _rtl_lines(text: str) -> str:
-    """
-    متن چندخطی را خط به خط RTL می‌کند.
-    """
-    if not text:
-        return ""
-    lines = text.splitlines()
-    return "\n".join(_rtl(ln) for ln in lines)
-
-
-# ─────────────────────────────────────────────
-# استایل‌ها
-# ─────────────────────────────────────────────
-
-def _make_styles() -> dict:
-    """
-    ساخت ParagraphStyle های مورد نیاز.
-    """
-    fr = _fr()
-    fb = _fb()
-
-    base = dict(
-        fontName=fr,
-        fontSize=11,
-        leading=18,
-        alignment=TA_RIGHT,
-        rightIndent=0,
-        leftIndent=0,
-        spaceAfter=4,
-        spaceBefore=2,
-        textColor=_COLOR_BLACK,
-        wordWrap="RTL",
+    # ── تنظیمات صفحه ─────────────────────────────────────────────────
+    doc = SimpleDocTemplate(
+        out_path,
+        pagesize=A4,
+        rightMargin=2 * cm,
+        leftMargin=2 * cm,
+        topMargin=2.5 * cm,
+        bottomMargin=2 * cm,
+        title=f"گزارش محیط زیست — {report.shamsi_date}",
+        author=REPORT_ORGANIZATION_NAME,
     )
 
-    return {
-        "normal": ParagraphStyle("normal", **base),
-
-        "body": ParagraphStyle(
-            "body", **{**base, "fontSize": 10, "leading": 17}
-        ),
-
-        "bold": ParagraphStyle(
-            "bold", **{**base, "fontName": fb, "fontSize": 11}
-        ),
-
-        "title": ParagraphStyle(
-            "title",
-            fontName=fb,
-            fontSize=18,
-            leading=28,
-            alignment=TA_CENTER,
-            textColor=_COLOR_PRIMARY,
-            spaceAfter=6,
-        ),
-
-        "subtitle": ParagraphStyle(
-            "subtitle",
-            fontName=fb,
-            fontSize=13,
-            leading=20,
-            alignment=TA_CENTER,
-            textColor=_COLOR_SECONDARY,
-            spaceAfter=4,
-        ),
-
-        "section_header": ParagraphStyle(
-            "section_header",
-            fontName=fb,
-            fontSize=12,
-            leading=20,
-            alignment=TA_RIGHT,
-            textColor=_COLOR_WHITE,
-            backColor=_COLOR_PRIMARY,
-            spaceBefore=10,
-            spaceAfter=6,
-            leftPadding=6,
-            rightPadding=6,
-            topPadding=4,
-            bottomPadding=4,
-        ),
-
-        "news_title": ParagraphStyle(
-            "news_title",
-            fontName=fb,
-            fontSize=10,
-            leading=16,
-            alignment=TA_RIGHT,
-            textColor=_COLOR_PRIMARY,
-            spaceAfter=2,
-        ),
-
-        "news_meta": ParagraphStyle(
-            "news_meta",
-            fontName=fr,
-            fontSize=8,
-            leading=13,
-            alignment=TA_RIGHT,
-            textColor=_COLOR_GRAY,
-            spaceAfter=4,
-        ),
-
-        "critical_label": ParagraphStyle(
-            "critical_label",
-            fontName=fb,
-            fontSize=9,
-            leading=14,
-            alignment=TA_RIGHT,
-            textColor=_COLOR_ACCENT,
-        ),
-
-        "footer": ParagraphStyle(
-            "footer",
-            fontName=fr,
-            fontSize=8,
-            leading=12,
-            alignment=TA_CENTER,
-            textColor=_COLOR_GRAY,
-        ),
-    }
-
-
-# ─────────────────────────────────────────────
-# اجزای گزارش
-# ─────────────────────────────────────────────
-
-def _cover_elements(data: ReportData, styles: dict) -> list:
-    """
-    صفحه اول: لوگو + عنوان + اطلاعات بازه.
-    """
-    elems = []
-    elems.append(Spacer(1, 1.5 * cm))
-
-    # لوگو
-    if os.path.isfile(ORG_LOGO_PATH):
+    def _fa(text: str) -> str:
+        """متن فارسی را برای ReportLab آماده می‌کند."""
+        if not text:
+            return ""
         try:
-            img = Image(ORG_LOGO_PATH, width=4 * cm, height=4 * cm)
-            img.hAlign = "CENTER"
-            elems.append(img)
-            elems.append(Spacer(1, 0.5 * cm))
+            reshaped = arabic_reshaper.reshape(str(text))
+            return get_display(reshaped)
+        except Exception:
+            return str(text)
+
+    def _style(
+        name: str,
+        font: str = "Vazirmatn",
+        size: int = PDF_FONT_SIZE_BODY,
+        align: str = "RIGHT",
+        color=colors.black,
+        bold: bool = False,
+        space_before: float = 4,
+        space_after: float = 4,
+    ) -> ParagraphStyle:
+        return ParagraphStyle(
+            name=name,
+            fontName="VazirmatnBold" if bold else font,
+            fontSize=size,
+            alignment={"RIGHT": 2, "LEFT": 0, "CENTER": 1}.get(align, 2),
+            textColor=color,
+            spaceAfter=space_after,
+            spaceBefore=space_before,
+            leading=size * 1.6,
+            wordWrap="RTL",
+        )
+
+    # ── استایل‌ها ─────────────────────────────────────────────────────
+    s_title    = _style("title",   size=PDF_FONT_SIZE_TITLE, bold=True,
+                        color=colors.HexColor("#1a5276"), align="CENTER",
+                        space_before=0, space_after=8)
+    s_subtitle = _style("sub",     size=12, align="CENTER",
+                        color=colors.HexColor("#555555"), space_after=16)
+    s_h1       = _style("h1",      size=PDF_FONT_SIZE_H1, bold=True,
+                        color=colors.HexColor("#1a5276"), space_before=14)
+    s_h2       = _style("h2",      size=PDF_FONT_SIZE_H2, bold=True,
+                        color=colors.HexColor("#2e86c1"), space_before=10)
+    s_body     = _style("body",    size=PDF_FONT_SIZE_BODY)
+    s_bullet   = _style("bullet",  size=PDF_FONT_SIZE_BODY,
+                        space_before=2, space_after=2)
+    s_caption  = _style("caption", size=9, color=colors.HexColor("#888888"))
+
+    story: list = []
+
+    # ── هدر: لوگو + عنوان ────────────────────────────────────────────
+    if os.path.exists(LOGO_PATH):
+        try:
+            logo = Image(LOGO_PATH, width=2 * cm, height=2 * cm)
+            story.append(logo)
+            story.append(Spacer(1, 0.3 * cm))
         except Exception:
             pass
 
-    # نام سازمان
-    elems.append(Paragraph(_rtl(ORG_NAME), styles["title"]))
-    elems.append(Spacer(1, 0.3 * cm))
-
-    # عنوان گزارش
-    elems.append(Paragraph(_rtl(ORG_REPORT_TITLE), styles["subtitle"]))
-    elems.append(Spacer(1, 0.5 * cm))
-
-    # خط جدا
-    elems.append(HRFlowable(width="90%", thickness=2, color=_COLOR_PRIMARY, spaceAfter=10))
-
-    # جلسه
-    session_fa = "صبح (۰۶:۰۰)" if data.session == "morning" else "عصر (۱۸:۰۰)"
-    elems.append(Paragraph(_rtl(f"گزارش {session_fa}"), styles["subtitle"]))
-    elems.append(Spacer(1, 0.3 * cm))
-
-    # تاریخ شمسی
-    elems.append(Paragraph(_rtl(f"تاریخ: {data.shamsi_date}"), styles["bold"]))
-    elems.append(Paragraph(
-        _rtl(f"بازه پوشش: {data.window_start_shamsi} تا {data.window_end_shamsi}"),
-        styles["normal"]
+    session_label = "صبح" if report.session == "morning" else "عصر"
+    story.append(Paragraph(
+        _fa(f"گزارش پایش رسانه‌ای {session_label}"),
+        s_title,
     ))
-    elems.append(Spacer(1, 0.3 * cm))
+    story.append(Paragraph(
+        _fa(f"{REPORT_ORGANIZATION_NAME}"),
+        s_subtitle,
+    ))
+    story.append(Paragraph(
+        _fa(f"تاریخ: {report.shamsi_datetime}"),
+        s_subtitle,
+    ))
+    story.append(HRFlowable(
+        width="100%", thickness=2,
+        color=colors.HexColor("#1a5276"),
+        spaceAfter=12,
+    ))
 
-    # وضعیت AI
-    if data.ai_used:
-        ai_note = "✓ تحلیل با هوش مصنوعی"
-    else:
-        ai_note = "⚠ تحلیل بر اساس الگوریتم (بدون AI)"
-    elems.append(Paragraph(_rtl(ai_note), styles["footer"]))
+    # ── بخش ۱: خلاصه مدیریتی ─────────────────────────────────────────
+    story.append(Paragraph(_fa("۱. خلاصه مدیریتی"), s_h1))
+    story.append(Paragraph(_fa(report.executive_summary), s_body))
+    story.append(Spacer(1, 0.3 * cm))
 
-    elems.append(PageBreak())
-    return elems
+    # ── بخش ۲: آمار کمی ──────────────────────────────────────────────
+    story.append(Paragraph(_fa("۲. آمار کمی"), s_h1))
 
-
-def _section_header(title: str, styles: dict) -> list:
-    return [
-        Spacer(1, 0.3 * cm),
-        Paragraph(_rtl(title), styles["section_header"]),
-        Spacer(1, 0.2 * cm),
+    stats_data = [
+        [_fa("شاخص"), _fa("مقدار")],
+        [_fa("مجموع اخبار پایش‌شده"),    str(report.total_news)],
+        [_fa("اخبار داخلی"),              str(report.national_news)],
+        [_fa("اخبار بین‌المللی"),          str(report.international_news)],
+        [_fa("اولویت بالا 🔴"),           str(report.high_priority_count)],
+        [_fa("اولویت متوسط 🟡"),         str(report.medium_priority_count)],
+        [_fa("اولویت پایین 🟢"),          str(report.low_priority_count)],
+        [_fa("فضای منفی"),                str(report.negative_sentiment)],
+        [_fa("فضای مثبت"),                str(report.positive_sentiment)],
+        [_fa("تحلیل‌شده با هوش مصنوعی"), str(report.ai_analyzed_count)],
+        [_fa("منابع فعال"),
+         f"{report.source_health.get('healthy', 0)}/"
+         f"{report.source_health.get('total_sources', 0)}"],
     ]
 
-
-def _stats_table(stats: ReportStats) -> "Table":
-    """
-    جدول آمار کمی گزارش.
-    """
-    fr = _fr()
-    fb = _fb()
-
-    def cell(text: str, bold: bool = False, color=None):
-        st = ParagraphStyle(
-            "tc",
-            fontName=fb if bold else fr,
-            fontSize=10,
-            leading=15,
-            alignment=TA_CENTER,
-            textColor=color or _COLOR_BLACK,
-        )
-        return Paragraph(_rtl(str(text)), st)
-
-    # هدر
-    header = [
-        cell("شاخص", bold=True),
-        cell("مقدار", bold=True),
-        cell("شاخص", bold=True),
-        cell("مقدار", bold=True),
-    ]
-
-    rows = [
-        header,
-        [cell("کل اخبار"),        cell(stats.total_news,       bold=True),
-         cell("بحرانی"),           cell(stats.critical_news,    bold=True, color=_COLOR_ACCENT)],
-        [cell("مثبت"),             cell(stats.positive_news),
-         cell("منفی"),             cell(stats.negative_news,    color=_COLOR_ACCENT)],
-        [cell("خنثی"),             cell(stats.neutral_news),
-         cell("مرتبط سازمان"),     cell(stats.org_related_news, bold=True)],
-        [cell("ملی"),              cell(stats.national_news),
-         cell("استانی"),           cell(stats.provincial_news)],
-        [cell("اولویت بالا"),      cell(stats.high_priority),
-         cell("فرصت"),             cell(stats.opportunity_news)],
-    ]
-
-    col_w = _INNER_W / 4
-    tbl = Table(rows, colWidths=[col_w] * 4, repeatRows=1)
-
+    tbl = Table(stats_data, colWidths=[10 * cm, 4 * cm])
     tbl.setStyle(TableStyle([
-        # هدر
-        ("BACKGROUND",    (0, 0), (-1, 0), _COLOR_PRIMARY),
-        ("TEXTCOLOR",     (0, 0), (-1, 0), _COLOR_WHITE),
-        ("FONTNAME",      (0, 0), (-1, 0), _fb()),
-        # ردیف‌های متناوب
-        ("BACKGROUND",    (0, 1), (-1, -1), _COLOR_WHITE),
-        ("ROWBACKGROUNDS",(0, 1), (-1, -1), [_COLOR_WHITE, _COLOR_LIGHT]),
-        # کادر
-        ("GRID",          (0, 0), (-1, -1), 0.5, _COLOR_SECONDARY),
-        ("ALIGN",         (0, 0), (-1, -1), "CENTER"),
-        ("VALIGN",        (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING",    (0, 0), (-1, -1), 5),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ("BACKGROUND",   (0, 0), (-1, 0), colors.HexColor("#1a5276")),
+        ("TEXTCOLOR",    (0, 0), (-1, 0), colors.white),
+        ("FONTNAME",     (0, 0), (-1, 0), "VazirmatnBold"),
+        ("FONTSIZE",     (0, 0), (-1, 0), 11),
+        ("ALIGN",        (0, 0), (-1, -1), "CENTER"),
+        ("FONTNAME",     (0, 1), (-1, -1), "Vazirmatn"),
+        ("FONTSIZE",     (0, 1), (-1, -1), 10),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1),
+         [colors.HexColor("#eaf2ff"), colors.white]),
+        ("GRID",         (0, 0), (-1, -1), 0.5, colors.HexColor("#aaaaaa")),
+        ("TOPPADDING",   (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
     ]))
-    return tbl
-
-
-def _top_sources_table(stats: ReportStats) -> Optional["Table"]:
-    """
-    جدول منابع فعال.
-    """
-    if not stats.top_sources:
-        return None
-
-    fr = _fr()
-    fb = _fb()
-
-    def cell(text: str, bold: bool = False):
-        st = ParagraphStyle(
-            "sc", fontName=fb if bold else fr,
-            fontSize=9, leading=14, alignment=TA_RIGHT
-        )
-        return Paragraph(_rtl(str(text)), st)
-
-    rows = [[cell("منبع خبری", bold=True), cell("تعداد خبر", bold=True)]]
-    for s in stats.top_sources[:8]:
-        rows.append([cell(s.get("name", "")), cell(str(s.get("count", 0)))])
-
-    col_w = [_INNER_W * 0.75, _INNER_W * 0.25]
-    tbl = Table(rows, colWidths=col_w, repeatRows=1)
-    tbl.setStyle(TableStyle([
-        ("BACKGROUND",    (0, 0), (-1, 0), _COLOR_SECONDARY),
-        ("TEXTCOLOR",     (0, 0), (-1, 0), _COLOR_WHITE),
-        ("GRID",          (0, 0), (-1, -1), 0.4, _COLOR_SECONDARY),
-        ("ROWBACKGROUNDS",(0, 1), (-1, -1), [_COLOR_WHITE, _COLOR_LIGHT]),
-        ("ALIGN",         (1, 0), (1, -1), "CENTER"),
-        ("VALIGN",        (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING",    (0, 0), (-1, -1), 4),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-    ]))
-    return tbl
-
-
-def _top_news_elements(items: List[NewsItem], styles: dict) -> list:
-    """
-    بخش ۵ خبر مهم.
-    """
-    elems = []
-    priority_labels = {
-        "critical": "🚨 بحرانی",
-        "high":     "🔴 بالا",
-        "medium":   "🟡 متوسط",
-        "low":      "⚪ پایین",
-    }
-
-    for idx, it in enumerate(items, 1):
-        title   = truncate(it.title or "(بدون عنوان)", 180)
-        source  = it.source_name or ""
-        pub_fa  = gregorian_to_shamsi_full(it.published_dt) if it.published_dt else ""
-        pri_lbl = priority_labels.get(it.priority or "", "")
-        cat_cfg = CATEGORY_MAP.get(it.category or "")
-        cat_lbl = cat_cfg.label_fa if cat_cfg else (it.category or "")
-        sent_fa = it.sentiment_label if hasattr(it, "sentiment_label") else it.sentiment or ""
-        link    = it.link or ""
-
-        # عنوان خبر
-        elems.append(Paragraph(
-            _rtl(f"{idx}. {title}"),
-            styles["news_title"]
-        ))
-
-        # متادیتا
-        meta_parts = [p for p in [source, pub_fa, pri_lbl, cat_lbl, sent_fa] if p]
-        meta_line  = "  |  ".join(meta_parts)
-        elems.append(Paragraph(_rtl(meta_line), styles["news_meta"]))
-
-        # خلاصه
-        if it.summary:
-            summ = truncate(it.summary, 300)
-            elems.append(Paragraph(_rtl(summ), styles["body"]))
-
-        # لینک
-        if link:
-            elems.append(Paragraph(link, ParagraphStyle(
-                "link", fontName=_fr(), fontSize=7, leading=10,
-                alignment=TA_LEFT, textColor=_COLOR_SECONDARY
-            )))
-
-        # خط جدا بین خبرها
-        if idx < len(items):
-            elems.append(HRFlowable(
-                width="100%", thickness=0.4,
-                color=_COLOR_LIGHT, spaceAfter=4, spaceBefore=4
-            ))
-
-    return elems
-
-
-def _multiline_paragraph(text: str, style) -> list:
-    """
-    تبدیل متن چندخطی به لیست Paragraph.
-    """
-    if not text:
-        return []
-    elems = []
-    for line in text.splitlines():
-        line = line.strip()
-        if not line:
-            elems.append(Spacer(1, 0.2 * cm))
-            continue
-        elems.append(Paragraph(_rtl(line), style))
-    return elems
-
-
-def _category_dist_table(by_category: dict) -> Optional["Table"]:
-    if not by_category:
-        return None
-
-    fr = _fr()
-    fb = _fb()
-
-    def cell(text: str, bold: bool = False):
-        st = ParagraphStyle("cc", fontName=fb if bold else fr,
-                            fontSize=9, leading=14, alignment=TA_RIGHT)
-        return Paragraph(_rtl(str(text)), st)
-
-    rows = [[cell("دسته موضوعی", bold=True), cell("تعداد", bold=True)]]
-    for cat_key, cnt in sorted(by_category.items(), key=lambda x: x[1], reverse=True)[:8]:
-        cfg     = CATEGORY_MAP.get(cat_key)
-        cat_lbl = (cfg.label_fa if cfg else cat_key) or cat_key
-        rows.append([cell(cat_lbl), cell(str(cnt))])
-
-    col_w = [_INNER_W * 0.75, _INNER_W * 0.25]
-    tbl = Table(rows, colWidths=col_w, repeatRows=1)
-    tbl.setStyle(TableStyle([
-        ("BACKGROUND",    (0, 0), (-1, 0), _COLOR_SECONDARY),
-        ("TEXTCOLOR",     (0, 0), (-1, 0), _COLOR_WHITE),
-        ("GRID",          (0, 0), (-1, -1), 0.4, _COLOR_SECONDARY),
-        ("ROWBACKGROUNDS",(0, 1), (-1, -1), [_COLOR_WHITE, _COLOR_LIGHT]),
-        ("ALIGN",         (1, 0), (1, -1), "CENTER"),
-        ("VALIGN",        (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING",    (0, 0), (-1, -1), 4),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-    ]))
-    return tbl
-
-
-def _footer(canvas, doc):
-    """
-    footer هر صفحه: شماره صفحه + نام سازمان.
-    """
-    fr = _fr()
-    canvas.saveState()
-    canvas.setFont(fr, 8)
-    canvas.setFillColor(_COLOR_GRAY)
-
-    page_num = canvas.getPageNumber()
-    footer_txt = _rtl(f"{ORG_NAME}  |  صفحه {page_num}")
-    canvas.drawCentredString(_PAGE_W / 2, 1.0 * cm, footer_txt)
-
-    canvas.setStrokeColor(_COLOR_SECONDARY)
-    canvas.setLineWidth(0.5)
-    canvas.line(_MARGIN, 1.4 * cm, _PAGE_W - _MARGIN, 1.4 * cm)
-    canvas.restoreState()
-
-
-# ─────────────────────────────────────────────
-# Public API
-# ─────────────────────────────────────────────
-
-def generate_pdf(data: ReportData, output_path: Optional[str] = None) -> str:
-    """
-    تولید PDF گزارش مدیریتی.
-
-    پارامترها:
-      data:        ReportData ساخته‌شده توسط report_builder
-      output_path: مسیر خروجی (اگر None → از data.pdf_path استفاده می‌شود)
-
-    خروجی: مسیر فایل PDF تولیدشده
-
-    استثنا:
-      RuntimeError اگر reportlab نصب نباشد
-    """
-    if not _RL_OK:
-        raise RuntimeError("reportlab نصب نیست. لطفاً `pip install reportlab==4.2.5` را اجرا کنید.")
-
-    path = output_path or data.pdf_path
-    os.makedirs(os.path.dirname(path) if os.path.dirname(path) else ".", exist_ok=True)
-
-    # ثبت فونت
-    _register_fonts()
-
-    # ساخت استایل‌ها
-    styles = _make_styles()
-
-    # ساخت محتوا
-    story = []
-
-    # ۱. صفحه اول
-    story.extend(_cover_elements(data, styles))
-
-    # ۲. خلاصه مدیریتی
-    story.extend(_section_header("خلاصه مدیریتی", styles))
-    story.extend(_multiline_paragraph(data.executive_summary or "", styles["normal"]))
-
-    # ۳. آمار کمی
-    story.extend(_section_header("آمار کمی پایش", styles))
-    story.append(_stats_table(data.stats))
+    story.append(tbl)
     story.append(Spacer(1, 0.4 * cm))
 
-    # جدول توزیع دسته
-    cat_tbl = _category_dist_table(data.stats.by_category)
-    if cat_tbl:
-        story.append(Paragraph(_rtl("توزیع موضوعی اخبار"), styles["bold"]))
-        story.append(Spacer(1, 0.2 * cm))
-        story.append(cat_tbl)
+    # ── بخش ۳: یافته‌های کلیدی ───────────────────────────────────────
+    if report.key_findings:
+        story.append(Paragraph(_fa("۳. یافته‌های کلیدی"), s_h1))
+        for finding in report.key_findings:
+            story.append(Paragraph(_fa(f"• {finding}"), s_bullet))
         story.append(Spacer(1, 0.3 * cm))
 
-    # جدول منابع
-    src_tbl = _top_sources_table(data.stats)
-    if src_tbl:
-        story.append(Paragraph(_rtl("منابع فعال‌تر"), styles["bold"]))
-        story.append(Spacer(1, 0.2 * cm))
-        story.append(src_tbl)
+    # ── بخش ۴: ۵ خبر مهم ────────────────────────────────────────────
+    if report.top_news:
+        story.append(Paragraph(_fa("۴. مهم‌ترین اخبار"), s_h1))
+        for idx, item in enumerate(report.top_news, start=1):
+            story.append(Paragraph(
+                _fa(f"{idx}. {item.title or ''}"),
+                s_h2,
+            ))
+            if item.ai_summary or item.summary:
+                text = item.ai_summary or (item.summary or "")[:300]
+                story.append(Paragraph(_fa(text), s_body))
+
+            meta_parts = [f"منبع: {item.source_name or ''}"]
+            if item.priority_score:
+                meta_parts.append(f"امتیاز: {item.priority_score:.1f}")
+            if item.sentiment:
+                meta_parts.append(f"فضا: {item.sentiment}")
+            story.append(Paragraph(_fa(" | ".join(meta_parts)), s_caption))
+
+            if item.action_needed:
+                story.append(Paragraph(
+                    _fa(f"📌 اقدام: {item.action_needed}"),
+                    s_bullet,
+                ))
+            story.append(Spacer(1, 0.2 * cm))
+
+    # ── بخش ۵: پیشنهادات اقدام ───────────────────────────────────────
+    if report.recommendations:
+        story.append(Paragraph(_fa("۵. پیشنهادات اقدام"), s_h1))
+        for rec in report.recommendations:
+            story.append(Paragraph(_fa(f"← {rec}"), s_bullet))
         story.append(Spacer(1, 0.3 * cm))
 
-    # ۴. تحلیل کیفی
-    story.extend(_section_header("تحلیل کیفی", styles))
-    story.extend(_multiline_paragraph(data.qualitative_analysis or "", styles["normal"]))
+    # ── بخش ۶: موضوعات داغ ───────────────────────────────────────────
+    if report.topics:
+        story.append(Paragraph(_fa("۶. موضوعات داغ"), s_h1))
+        for topic in report.topics[:6]:
+            label = topic.get("label", topic.get("key", ""))
+            count = topic.get("count", 0)
+            story.append(Paragraph(
+                _fa(f"• {label} ({count} خبر)"),
+                s_bullet,
+            ))
+        story.append(Spacer(1, 0.3 * cm))
 
-    # ۵. ۵ خبر مهم
-    if data.top_news:
-        story.extend(_section_header("مهم‌ترین اخبار بازه", styles))
-        story.extend(_top_news_elements(data.top_news, styles))
+    # ── فوتر ─────────────────────────────────────────────────────────
+    story.append(HRFlowable(
+        width="100%", thickness=1,
+        color=colors.HexColor("#aaaaaa"),
+        spaceBefore=12,
+    ))
+    story.append(Paragraph(
+        _fa(
+            f"سیستم پایش هوشمند رسانه‌ای | "
+            f"{REPORT_ORGANIZATION_NAME} | "
+            f"نسخه ۵.۱"
+        ),
+        s_caption,
+    ))
 
-    # ۶. پیشنهاد اقدام
-    story.extend(_section_header("پیشنهاد اقدام مدیریتی", styles))
-    story.extend(_multiline_paragraph(data.management_actions or "", styles["normal"]))
-
-    # ۷. موضوعات پیگیری
-    if data.followup_topics:
-        story.extend(_section_header("موضوعات نیازمند پیگیری", styles))
-        for topic in data.followup_topics:
-            story.append(Paragraph(_rtl(f"◄ {topic}"), styles["body"]))
-
-    # ── تولید PDF (atomic)
-    dir_  = os.path.dirname(path) or "."
-    fd, tmp_path = tempfile.mkstemp(dir=dir_, suffix=".tmp.pdf")
-    os.close(fd)
-
+    # ── ساخت PDF ─────────────────────────────────────────────────────
     try:
-        doc = SimpleDocTemplate(
-            tmp_path,
-            pagesize=A4,
-            rightMargin=_MARGIN,
-            leftMargin=_MARGIN,
-            topMargin=_MARGIN,
-            bottomMargin=1.8 * cm,
-            title=f"{ORG_REPORT_TITLE} — {data.shamsi_date}",
-            author=ORG_NAME,
-        )
-        doc.build(story, onFirstPage=_footer, onLaterPages=_footer)
-        os.replace(tmp_path, path)
-        log.info("pdf_generator: ✅ PDF ساخته شد → %s", path)
-        return path
+        doc.build(story)
+        log.info("PDF ساخته شد: %s", out_path)
+        return out_path
+    except Exception as exc:
+        log.error("خطا در ساخت PDF: %s", exc)
+        return None
 
-    except Exception as e:
+
+def _register_fonts(pdfmetrics, TTFont) -> None:
+    """فونت‌های Vazirmatn را ثبت می‌کند."""
+    # فونت Regular
+    if os.path.exists(FONT_REGULAR_PATH):
         try:
-            os.unlink(tmp_path)
-        except OSError:
+            pdfmetrics.registerFont(
+                TTFont("Vazirmatn", FONT_REGULAR_PATH)
+            )
+        except Exception as exc:
+            log.warning("ثبت فونت Regular خطا: %s", exc)
+    else:
+        log.warning("فونت Regular یافت نشد: %s", FONT_REGULAR_PATH)
+
+    # فونت Bold
+    if os.path.exists(FONT_BOLD_PATH):
+        try:
+            pdfmetrics.registerFont(
+                TTFont("VazirmatnBold", FONT_BOLD_PATH)
+            )
+        except Exception as exc:
+            log.warning("ثبت فونت Bold خطا: %s", exc)
+    else:
+        # fallback: از Regular به جای Bold
+        try:
+            pdfmetrics.registerFont(
+                TTFont("VazirmatnBold", FONT_REGULAR_PATH)
+            )
+        except Exception:
             pass
-        log.error("pdf_generator: ❌ خطا در ساخت PDF — %s", e, exc_info=True)
-        raise
-
-
-__all__ = ["generate_pdf"]
