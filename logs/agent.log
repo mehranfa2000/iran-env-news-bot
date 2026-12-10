@@ -2366,3 +2366,234 @@ TypeError: log_pipeline_end() got an unexpected keyword argument 'duration'
 2026-12-10 14:20:13 | INFO     | eco.pipeline         | ║   ECO INTELLIGENCE v5.1 — Pipeline ساعتی      ║
 2026-12-10 14:20:13 | INFO     | eco.pipeline         | ╚═══════════════════════════════════════════════╝
 2026-12-10 14:20:13 | INFO     | eco.pipeline         | زمان: 2026-12-10T14:20:13.614846+00:00 | شمسی: 1405/09/19
+2026-12-10 14:23:24 | INFO     | eco.pipeline         | ╔═══════════════════════════════════════════════╗
+2026-12-10 14:23:24 | INFO     | eco.pipeline         | ║   ECO INTELLIGENCE v5.1 — Pipeline ساعتی      ║
+2026-12-10 14:23:24 | INFO     | eco.pipeline         | ╚═══════════════════════════════════════════════╝
+2026-12-10 14:23:24 | INFO     | eco.pipeline         | زمان: 2026-12-10T14:23:24.813188+00:00 | شمسی: 1405/09/19
+2026-12-10 14:23:24 | INFO     | eco.pipeline         | ═══════════════════════════════════════════════════════
+2026-12-10 14:23:24 | INFO     | eco.pipeline         | ▶ مرحله ۱: جمع‌آوری اخبار
+2026-12-10 14:23:24 | INFO     | eco.pipeline         | تعداد منابع فعال: 20
+2026-12-10 14:23:24 | INFO     | eco.pipeline.collector | شروع جمع‌آوری از 20 منبع
+2026-12-10 14:23:24 | DEBUG    | eco.pipeline.collector | [1/20] خبرگزاری مهر — محیط زیست
+2026-12-10 14:23:25 | INFO     | eco.pipeline.collector | ✅ خبرگزاری مهر — محیط زیست            | 30 خبر | 906ms
+2026-12-10 14:23:26 | DEBUG    | eco.pipeline.collector | [2/20] ایرنا — محیط زیست
+2026-12-10 14:23:27 | INFO     | eco.pipeline.collector | ✅ ایرنا — محیط زیست                   | 30 خبر | 1532ms
+2026-12-10 14:23:28 | DEBUG    | eco.pipeline.collector | [3/20] صداوسیما — محیط زیست
+2026-12-10 14:23:31 | INFO     | eco.pipeline.collector | ✅ صداوسیما — محیط زیست                | 21 خبر | 2819ms
+2026-12-10 14:23:31 | DEBUG    | eco.pipeline.collector | [4/20] صداوسیما — آب و انرژی
+2026-12-10 14:23:34 | INFO     | eco.pipeline.collector | ✅ صداوسیما — آب و انرژی               | 50 خبر | 2751ms
+2026-12-10 14:23:34 | DEBUG    | eco.pipeline.collector | [5/20] صداوسیما — جامعه و شهری
+2026-12-10 14:23:36 | INFO     | eco.pipeline.collector | ✅ صداوسیما — جامعه و شهری             | 27 خبر | 1618ms
+2026-12-10 14:23:36 | DEBUG    | eco.pipeline.collector | [6/20] باشگاه خبرنگاران جوان — محیط زیست
+2026-12-10 14:23:39 | INFO     | eco.pipeline.collector | ✅ باشگاه خبرنگاران جوان — محیط زیست   |  4 خبر | 2806ms
+2026-12-10 14:23:40 | DEBUG    | eco.pipeline.collector | [7/20] ایسنا — همه اخبار
+2026-12-10 14:23:41 | INFO     | eco.pipeline.collector | ✅ ایسنا — همه اخبار                   | 30 خبر | 1568ms
+2026-12-10 14:23:42 | DEBUG    | eco.pipeline.collector | [8/20] خبرآنلاین — محیط زیست
+2026-12-10 14:23:43 | INFO     | eco.pipeline.collector | ✅ خبرآنلاین — محیط زیست               | 30 خبر | 1584ms
+2026-12-10 14:23:44 | DEBUG    | eco.pipeline.collector | [9/20] ایمنا — محیط زیست
+2026-12-10 14:23:46 | INFO     | eco.pipeline.collector | ✅ ایمنا — محیط زیست                   | 30 خبر | 1728ms
+2026-12-10 14:23:46 | DEBUG    | eco.pipeline.collector | [10/20] روزنامه اطلاعات — گردشگری و محیط زیست
+2026-12-10 14:23:47 | INFO     | eco.pipeline.collector | ✅ روزنامه اطلاعات — گردشگری و محیط زی | 30 خبر | 1211ms
+2026-12-10 14:23:48 | DEBUG    | eco.pipeline.collector | [11/20] ایرنا — همه اخبار
+2026-12-10 14:23:49 | INFO     | eco.pipeline.collector | ✅ ایرنا — همه اخبار                   | 30 خبر | 1055ms
+2026-12-10 14:23:49 | DEBUG    | eco.pipeline.collector | [12/20] همشهری آنلاین
+2026-12-10 14:23:51 | INFO     | eco.pipeline.collector | ✅ همشهری آنلاین                       | 30 خبر | 1633ms
+2026-12-10 14:23:52 | DEBUG    | eco.pipeline.collector | [13/20] ایمنا — اصفهان
+2026-12-10 14:23:52 | INFO     | eco.pipeline.collector | ✅ ایمنا — اصفهان                      | 30 خبر | 735ms
+2026-12-10 14:23:53 | DEBUG    | eco.pipeline.collector | [14/20] BBC Persian Science
+2026-12-10 14:23:54 | INFO     | eco.pipeline.collector | ✅ BBC Persian Science                 | 29 خبر | 849ms
+2026-12-10 14:23:54 | DEBUG    | eco.pipeline.collector | [15/20] BBC Science & Environment
+2026-12-10 14:23:54 | INFO     | eco.pipeline.collector | ✅ BBC Science & Environment           | 35 خبر | 109ms
+2026-12-10 14:23:55 | DEBUG    | eco.pipeline.collector | [16/20] DW Persian
+2026-12-10 14:23:55 | INFO     | eco.pipeline.collector | ✅ DW Persian                          | 21 خبر | 299ms
+2026-12-10 14:23:56 | DEBUG    | eco.pipeline.collector | [17/20] UNEP News
+2026-12-10 14:23:56 | WARNING  | eco.pipeline.collector | ❌ UNEP News | HTTP 404 | 779ms
+2026-12-10 14:23:57 | DEBUG    | eco.pipeline.collector | [18/20] UNEP Finance Initiative
+2026-12-10 14:23:58 | INFO     | eco.pipeline.collector | ✅ UNEP Finance Initiative             | 10 خبر | 1122ms
+2026-12-10 14:23:58 | DEBUG    | eco.pipeline.collector | [19/20] EU Environment News
+2026-12-10 14:23:59 | INFO     | eco.pipeline.collector | ✅ EU Environment News                 | 30 خبر | 614ms
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.collector | [20/20] Tehran Times — Society
+2026-12-10 14:24:00 | INFO     | eco.pipeline.collector | ✅ Tehran Times — Society              | 30 خبر | 919ms
+2026-12-10 14:24:00 | INFO     | eco.pipeline.collector | جمع‌آوری تمام شد: 19/20 منبع موفق | 527 خبر
+2026-12-10 14:24:00 | INFO     | eco.pipeline         | جمع‌آوری: 527 خبر از 19/20 منبع
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.source_health | source_health.record: خبرگزاری مهر — محیط زیست | ok=True | items=30 | rate=100%
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.source_health | source_health.record: ایرنا — محیط زیست | ok=True | items=30 | rate=100%
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.source_health | source_health.record: صداوسیما — محیط زیست | ok=True | items=21 | rate=100%
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.source_health | source_health.record: صداوسیما — آب و انرژی | ok=True | items=50 | rate=100%
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.source_health | source_health.record: صداوسیما — جامعه و شهری | ok=True | items=27 | rate=100%
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.source_health | source_health.record: باشگاه خبرنگاران جوان — محیط زیست | ok=True | items=4 | rate=100%
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.source_health | source_health.record: ایسنا — همه اخبار | ok=True | items=30 | rate=100%
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.source_health | source_health.record: خبرآنلاین — محیط زیست | ok=True | items=30 | rate=100%
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.source_health | source_health.record: ایمنا — محیط زیست | ok=True | items=30 | rate=100%
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.source_health | source_health.record: روزنامه اطلاعات — گردشگری و محیط زیست | ok=True | items=30 | rate=100%
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.source_health | source_health.record: ایرنا — همه اخبار | ok=True | items=30 | rate=100%
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.source_health | source_health.record: همشهری آنلاین | ok=True | items=30 | rate=100%
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.source_health | source_health.record: ایمنا — اصفهان | ok=True | items=30 | rate=100%
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.source_health | source_health.record: BBC Persian Science | ok=True | items=29 | rate=100%
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.source_health | source_health.record: BBC Science & Environment | ok=True | items=35 | rate=100%
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.source_health | source_health.record: DW Persian | ok=True | items=21 | rate=100%
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.source_health | source_health.record: UNEP News | ok=False | items=0 | rate=0%
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.source_health | source_health.record: UNEP Finance Initiative | ok=True | items=10 | rate=100%
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.source_health | source_health.record: EU Environment News | ok=True | items=30 | rate=100%
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.source_health | source_health.record: Tehran Times — Society | ok=True | items=30 | rate=100%
+2026-12-10 14:24:00 | INFO     | eco.pipeline         | ▶ مرحله ۲: فیلتر کلیدواژه
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): هشدار نارنجی برای دو استان جنوبی کشور
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (-0.3): تغذیه دستی خرس‌ها در سبلان ممنوع شد
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): ارایه چهار پیشنهاد عملی ایران برای مهار کردن گرد و غبار
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (-0.3): ضرورت اجرای طرحهای جلوگیری از هدررفت اب و بازسازی شبکه ابرسا
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (0.2): وضعیت قرمز کیفیت هوا در خوزستان
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (0.2): هشدار نارنجی بارندگی در ۴ استان کشور
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): کشف لاشه ۵ قلاده فک خزری در سواحل گیلان
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): یک درجه کمتر، یک ایران گرمتر
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): پالایشگاه گاز فجرجم در استانه بازگشت به تولید
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): نیروگاه ری با توربین ساخت داخل نوسازی می‌شود
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): اجرای ۲۹ طرح تخصصی الکتریک در صنعت نیروگاهی کشور
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): توسعه ذخیره‌ساز‌های انرژی و تدوین دستورالعمل مشارکت نیروگاه‌
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): مدیرعامل شرکت توسعه منابع اب: تولید برق‌ابی‌ها ۸۰ درصد افزای
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (-0.3): رییس جمهور، حمید بورد را برای تصدی وزارت نفت به مجلس معرفی ک
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): برنامه ساتبا برای توسعه زیرساخت‌های انتقال برق
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (-0.8): مجازات استفاده غیرمجاز از برق و گاز برای استخراج رمزارز
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): تصمیم‌های فوری برای تامین سوخت جایگزین در چهار استان شمالی ک
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (-0.3): بهره‌برداری از ۵۲۸ مگاوات ظرفیت جدید نیروگاه‌های خورشیدی
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): کاهش زمان صدور پروانه و پایان‌کار ساختمانی در منطقه یک
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): کاهش ساخت‌وساز‌های غیرمجاز در حریم تهران
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (-0.3): عزم ملی برای تکمیل طرح های استان تهران
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (-0.3): عرضه کالا با ۲۵درصد زیر قیمت بازار را دنبال می‌کنیم
+2026-12-10 14:24:00 | DEBUG    | eco.pipeline.filter  | رد شد (0.2): احداث مجتمع‌های اموزشی «مدرسه شهر» در مناطق ۱۵، ۲۰، ۱۹، ۱۸ و
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-0.3): انطباق با سند امایش سرزمین، پیش‌شرط قطعی تصویب طرح‌های عمران
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-1.8): برگزاری هفته فرهنگی تهران از ۱۴ تا ۲۰ مهرماه
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (0.2): مدیران مناطق حلقه اتصال مدیریت شهرستان و دستگاه‌های اجرایی ه
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (0.2): تجهیز ۷۰۰ مسجد تهران برای نقش‌افرینی اجتماعی و شرایط بحران
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (0.2): چمران : مردم تهران گروگان نمایشگاه بین‌المللی هستند
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): بیش از نیم هکتار از املاک معارض منطقه ۱۸ ازادسازی شد
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.2): عضو شورای شهر تهران: بحث جابه‌جایی بازار مطرح است
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (0.2): تاکید فرماندار تهران بر تعیین تکلیف و اجرای مصوبات سفر استان
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): فناوری‌های فضایی در خدمت صیانت از سرمایه‌های طبیعی کشور
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): مدارس و دانشگاه‌های همدان شنبه و یکشنبه غیرحضوری است
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-0.3): معاون استاندار یزد: المپیاد دانشجویی فراتر از یک رویداد ورزش
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (0.2): انتقاد رییس جامعه معلولان ایران از ناکافی بودن مستمری افراد 
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): پیروزی نام‌اوران مشهد در هفته هشتم لیگ برتر هندبال
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (0.2): سید ضیا هاشمی: زنان ایرانی با حفظ هویت اسلامی در عرصه‌های مخ
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): مومنی: افزایش نااطمینانی‌ اجتماعی گرایش انسان به معنویت را ا
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-0.3): قهرمانی شهرداری ارومیه در یزد؛ شهداب روی سکوی سوم لیگ برتر و
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): اجرای طرح‌های فاضلاب در سه منطقه فارس به تامین اعتبار وابسته
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (0.2): تمامی مراکز اموزشی کردستان تا پایان اذرماه غیرحضوری شدند
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-0.3): تسهیلگران شغلی زمینه ماندگاری مددجویان بهزیستی در بازار کار 
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (0.2): امادگی راهداری لرستان برای ارایه خدمت به مردم در زمستان
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.2): کاپیتان تیم ملی کشتی فرنگی: تمام تمرکزم را برای مسابقات جهان
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): شرایط جوی مناطق کوهستانی طی پنجشنبه و جمعه؛ احتمال وقوع بهمن
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): بارش‌های ایران ۳۵ درصد بیشتر از نرمال شد / پیش‌بینی بارش‌های
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): هشدار هواشناسی برای ۲۷ استان/ بارش برف و باران تا پنجشنبه اد
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): ابیاری سه‌روزه درخت‌شویی برای حفاظت از چنارهای کهنسال اصفهان
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): هشدار نارنجی هواشناسی در تهران؛ موج سرمای شدید در راه است / 
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): هشدار نارنجی بارندگی برای ۹ استان/ دمای هوا تا ۸ درجه کاهش م
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (0.2): هشدار سرمازدگی در اصفهان؛ کشاورزان برای حفاظت از محصولات اما
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.2): زمین ارث گذشتگان نیست بلکه امانتی برای ایندگان است/ لزوم هوش
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): دود ناشی از مانور ایمنی در گردنه زینل؛ شهروندان نگران نباشند
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): موج سرمای هوا ادامه دارد/ پیش بینی بارش برای ۲۵ استان کشور
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): شوک ارزی به کاروان‌های حج؛ هزینه سفر به ۱.۴ میلیارد تومان رس
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): تغییرات اب و هوایی دنیا در ۷۰ سال گذشته بی‌سابقه است
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): تهران‌گردی برای روزهای شروع پاییز؛ از صبح تا شب کجا بریم؟
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): جاده ابریشم گردشگری احیا می‌شود؛ حضور وزیر میراث فرهنگی در ا
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-0.3): ماسوله کویر در استانه حضور در فهرست روستاهای برتر گردشگری جه
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): کشف مرغ جهنمی؛ یک دایناسور عجیب که شبیه طوطی بود! +تصاویر
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (0.2): پیگیری کاهش هزینه‌های حج / ۸۰۰ هزار نفر در صف انتظار اعزام ب
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (0.2): این گل زیبا یک تله مرگبار است! +تصاویر
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): بدتر از جنگ
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): وقف اب برای ادامه حیات سرو ۴۵۰۰ ساله ایران
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-3.0): شهرداری ارومیه، قهرمان هفته نخست لیگ برتر والیبال ساحلی کشور
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.0): فناوری ساخت در کرمانشاه/ از چاپ سه‌بعدی تا بسته‌بندی‌های اخت
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-3.5): اغاز طوفانی قمی‌ها در فینال کشتی فرنگی؛ برتری ۵۵ کیلوگرم برا
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-3.5): سی‌امین همایش ملی توسعه صادرات غیرنفتی
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-1.0): استاندار گیلان: انرژی مورد نیاز واحدهای صنعتی استان برای دست
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-1.5): شبیه‌ساز ایرانی برای تمرین جراحی پیش از ورود به اتاق عمل
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-1.5): فیلم | سفر استاندار زنجان به شهرستان سلطانیه
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-1.0): تمام مدارس و دانشگاه‌های کردستان تا پایان اذرماه غیرحضوری شد
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (0.5): افشین: پایان نمایشگاه «فر ایران» اغاز مسیر رشد شرکت‌های فناو
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (0.0): ۲۸۵ مجوز مراکز صنعتی استخراج رمز ارز در خراسان‌شمالی تعلیق ش
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (0.5): عملیات اجرایی جاده خشت به وحدتیه پس از سال‌ها توقف اغاز شد
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-4.0): لیگ برتر فوتبال نونهالان/نوین فولاد یزد از سد نماینده شیراز 
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-1.0): فیلم | اغاز طرح زمستانی پلیس راه و دستگاه‌های امدادی یزد
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-1.0): کوبا: امریکا حق مجازات جمعی مردم ما را ندارد
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (0.5): موج بارشی جدید از یکشنبه وارد کردستان می‌شود؛ یخبندان همچنان
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (0.5): ادای احترام به فرهاد ناظرزاده با نمایشنامه‌خوانی/«تعریف عشق»
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-1.0): پرداخت ماهانه ۳ میلیون تومان کمک‌هزینه اقلام مصرفی کارگران
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-1.0): تعطیلی یک روزه ادارات و غیرحضوری شدن مدارس و دانشگاه‌های اذر
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-1.0): ۱۸ پایگاه امدادی هلال‌احمر استان مرکزی در طرح زمستانه فعال ش
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (0.2): ماجرای جالب هم‌خانه شدن خواننده جوان پاپ و بهرام بیضایی! | ب
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (0.2): این ۲ استان خون نیاز دارند
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-0.3): ۶ ماه ذخیره دسفرال ایرانی داریم | قیمت فاکتور ۱۳ به ۷۵ میلیو
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (0.2): فرمانده سنتکام: اقدام جدیدی علیه ایران خواهیم کرد |‌ محاصره 
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.2): ۶۰ درصد تهرانی‌ها فعالیت ورزشی کافی ندارند | ۱۵ درصد هزینه‌ه
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (0.2): حادثه برای هواپیمای وارش در فرودگاه زاهدان
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (0.2): اعمال شب و روز اول ماه رجب چیست؟
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): زمان اغاز اجرای مرحله عمومی صدور گواهینامه موتورسیکلت بانوان
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-2.3): از بی‌خبری وزیر درباره گرانی دارو تا محموله‌های هندی رییس جم
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-1.8): سهم ناچیز ایران از بازار حلال
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (0.0): هشدار سرمازدگی در اصفهان؛ کشاورزان برای حفاظت از محصولات اما
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.0): زمین ارث گذشتگان نیست بلکه امانتی برای ایندگان است/ لزوم هوش
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.5): دود ناشی از مانور ایمنی در گردنه زینل؛ شهروندان نگران نباشند
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.5): موج سرمای هوا ادامه دارد/ پیش بینی بارش برای ۲۵ استان کشور
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-2.3): در روز جهانی حقوق بشر؛ گزارشگر ویژه سازمان ملل خواستار پایان
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.2): ناوی پیلای جایزه نوبل صلح را دریافت کرد، اسراییل حاضر به شرک
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.2): ساسی و چیپس و ماست؛ وقتی تبلیغات «زکریا» ابعاد امنیتی پیدا م
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.2): هشدار فرمانده سنتکام پیش از جنگ؛ هرمز از محاسبات او هم غایب 
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-0.3): حقوق مدیرعامل انویدیا به یک دلار در سال کاهش یافت؛ احتمال جر
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-0.8): پارلمان اسراییل امروز درباره تشکیل دولت گادی ایزنکوت تصمیم م
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-1.3): معادلات انتخابات فرانسه به هم خورد؛ شهردار راست‌گرای کن کیست
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.2): اتهام جاسوسی از کارکنان وزارت خارجه بریتانیا برای ایران؛ سفی
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.2): عراقچی: زمان ان است که امریکا تصمیم خود را بگیرد؛ ترامپ: نیا
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.2): امادگی پنتاگون برای خروج نیروها از اروپا و توقف کمک‌ها به او
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-0.3): چگونه ناپدید شدن اگاتا کریستی به بزرگ‌ترین معمای زندگی او تب
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.2): محاسبه‌گر تورم مواد غذایی؛ حساب کنید هزینه سبد خرید شما تا م
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.2): روایت خبرنگار بی‌بی‌سی از حمله موشکی روسیه به کی‌یف: «هرگز ا
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.2): جزیره‌ای که برده‌داری نسل به نسل ادامه دارد؛ «مجبورم کردند ب
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.2): از مجتبی خامنه‌ای و قدرت سپاه تا مجادله دیپلماتیک با عربستان
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.2): راست‌های تندرو برای اولین بار پس از جنگ جهانی دوم در یک ایال
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): انتشار اولین تصاویر تلسکوپ فضایی جدید ناسا: «چقدر جهان زیباس
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): مصاحبه‌های خبری و چالش چالشگری در بی‌بی‌سی
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-2.3): مای ساتو: حکومت ایران باید به سرکوب داخل و خارج از مرزها پای
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.2): روبیو: تغییر حکومت برای مردم ایران خوب است اما سیاست امریکا 
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): اختلال در وب‌سایت‌های بیمه بیکاری چند ایالت امریکا در پی حمل
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): رییس‌ جمهور کلمبیا می‌گوید هدف حمله پهپادی قرار گرفته است
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.2): عراقچی و کشتار دی‌ماه؛ نمک بر زخم قربانیان یا تهدید معترضان؟
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-0.3): چرخش نظامی سوریه به سوی عربستان؛ کاهش نفوذ ایران در منطقه
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-0.8): نامزد حزب راستگرای "الترناتیو برای المان" نخست‌وزیر یک ایالت
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.2): کاریکاتور هفته
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (-0.8): دیدار ملونی و لوپن همزمان با تلاش راست‌گراها برای افزایش نفو
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): نخستین تصاویر تلسکوپ فضایی نانسی گریس رومن ناسا منتشر شد
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): اثر جدید بنکسی، در ستایش مایکل کین، هنرپیشه فقید بریتانیایی
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): Health ministry, WHO holding casualty management course
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): National AI platform in final development stage
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): Research and Technology Week to be held
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): Khor, a city of golden rooftops
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): Over 85 earthquakes hit Iran in a week
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): Iran tops ISF Gymnasiade in historic first appearance
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): Health ministry, WHO hold second workshop on generating reli
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): Iranian, Turkish universities discuss expanded academic coop
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): WHO ready to help Iran turn tobacco-control commitment into 
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): Motorcycle licensing plan for women gets underway
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): Three Iranian scholars among top five USERN prize nominees
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): Lesser whistling duck spotted for first time in Iran
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): MAHAK hosts “Cell Talk” event
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): School-building donations nearly triple in two years
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): IFRC Assembly: IRCS presents strategies to enhance global em
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): Iranian Police ready to participate in INTERPOL projects
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): Iran marks International Volunteer Day, emphasizes social de
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): IRCS discusses enhancing ties with Italian, Swiss Red Cross 
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): Mustafa Foundation, Saudi envoy discuss possible Saudi hosti
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): Twenty Years Since the Convention on the Rights of Persons w
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): Iran shakes with 70 earthquakes in a week
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): Iran marking national week of persons with disabilities
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): HIV infections drop by 79% in 15 years: health official
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.filter  | رد شد (1.7): IRCS, IFRC, ICRC discuss ways to expand humanitarian coopera
+2026-12-10 14:24:01 | INFO     | eco.pipeline.filter  | فیلتر: 377 پذیرفته | 150 رد شد | از مجموع 527
+2026-12-10 14:24:01 | INFO     | eco.pipeline         | فیلتر: 377 از 527 خبر پذیرفته شد
+2026-12-10 14:24:01 | INFO     | eco.pipeline         | ▶ مرحله ۳: ذخیره‌سازی و حذف تکراری
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.storage | add_news_items: +351 جدید | 26 تکراری | مجموع=351
+2026-12-10 14:24:01 | INFO     | eco.pipeline         | ذخیره: 351 جدید، 26 تکراری
+2026-12-10 14:24:01 | INFO     | eco.pipeline         | خبر جدیدی برای پردازش وجود ندارد
+2026-12-10 14:24:01 | INFO     | eco.pipeline         | ═══════════════════════════════════════════════════════
+2026-12-10 14:24:01 | INFO     | eco.pipeline         | ✔ Pipeline تمام شد | وضعیت: RunStatus.SUCCESS | زمان: 36.3s
+2026-12-10 14:24:01 | INFO     | eco.pipeline         |   منابع: 19/20 | دریافت: 527 | فیلتر: 377 | جدید: 351 | ارسال: 0
+2026-12-10 14:24:01 | DEBUG    | eco.pipeline.storage | run_stats ذخیره شد | status=RunStatus.SUCCESS

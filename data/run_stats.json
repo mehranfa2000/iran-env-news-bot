@@ -1,29 +1,17 @@
-{
-  "schema_version": "5.1",
-  "count": 1,
-  "runs": [
-    {
-      "run_id": "743484c1",
-      "started_utc": "2026-12-10T09:45:06.305232+00:00",
-      "finished_utc": "2026-12-10T09:49:45.672907+00:00",
-      "shamsi_date": "1405/09/19",
-      "status": "partial",
-      "error_message": null,
-      "feeds_total": 17,
-      "feeds_ok": 6,
-      "feeds_failed": 11,
-      "articles_raw": 170,
-      "articles_new": 57,
-      "articles_duplicate": 0,
-      "sent_ok": 57,
-      "sent_fail": 0,
-      "ai_analysis_done": 0,
-      "ai_summary_done": 0,
-      "ai_used_today": 0,
-      "ai_quota_remaining": 0,
-      "sources_active": 0,
-      "sources_disabled": 0,
-      "duration_seconds": 279.367675
-    }
-  ]
-}
+[
+  {
+    "started_at": "2026-12-10T14:23:24.813470+00:00",
+    "finished_at": "2026-12-10T14:24:01.088009+00:00",
+    "duration_seconds": 36.27,
+    "status": "success",
+    "note": "no_new_items",
+    "feeds_attempted": 20,
+    "feeds_successful": 19,
+    "articles_fetched": 527,
+    "articles_filtered": 377,
+    "articles_new": 351,
+    "articles_dupes": 26,
+    "articles_analyzed": 0,
+    "articles_sent": 0
+  }
+]

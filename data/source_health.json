@@ -2,5 +2,225 @@
   "schema_version": "5.1",
   "count": 0,
   "saved_utc": "2026-12-10T09:45:35.239056+00:00",
-  "sources": {}
+  "sources": {},
+  "خبرگزاری مهر — محیط زیست": {
+    "total_runs": 1,
+    "success_runs": 1,
+    "total_items": 30,
+    "last_success": "2026-12-10T14:24:00.970574+00:00",
+    "last_failure": null,
+    "last_error": null,
+    "recent_window": [
+      true
+    ]
+  },
+  "ایرنا — محیط زیست": {
+    "total_runs": 1,
+    "success_runs": 1,
+    "total_items": 30,
+    "last_success": "2026-12-10T14:24:00.970627+00:00",
+    "last_failure": null,
+    "last_error": null,
+    "recent_window": [
+      true
+    ]
+  },
+  "صداوسیما — محیط زیست": {
+    "total_runs": 1,
+    "success_runs": 1,
+    "total_items": 21,
+    "last_success": "2026-12-10T14:24:00.970657+00:00",
+    "last_failure": null,
+    "last_error": null,
+    "recent_window": [
+      true
+    ]
+  },
+  "صداوسیما — آب و انرژی": {
+    "total_runs": 1,
+    "success_runs": 1,
+    "total_items": 50,
+    "last_success": "2026-12-10T14:24:00.970683+00:00",
+    "last_failure": null,
+    "last_error": null,
+    "recent_window": [
+      true
+    ]
+  },
+  "صداوسیما — جامعه و شهری": {
+    "total_runs": 1,
+    "success_runs": 1,
+    "total_items": 27,
+    "last_success": "2026-12-10T14:24:00.970710+00:00",
+    "last_failure": null,
+    "last_error": null,
+    "recent_window": [
+      true
+    ]
+  },
+  "باشگاه خبرنگاران جوان — محیط زیست": {
+    "total_runs": 1,
+    "success_runs": 1,
+    "total_items": 4,
+    "last_success": "2026-12-10T14:24:00.970732+00:00",
+    "last_failure": null,
+    "last_error": null,
+    "recent_window": [
+      true
+    ]
+  },
+  "ایسنا — همه اخبار": {
+    "total_runs": 1,
+    "success_runs": 1,
+    "total_items": 30,
+    "last_success": "2026-12-10T14:24:00.970753+00:00",
+    "last_failure": null,
+    "last_error": null,
+    "recent_window": [
+      true
+    ]
+  },
+  "خبرآنلاین — محیط زیست": {
+    "total_runs": 1,
+    "success_runs": 1,
+    "total_items": 30,
+    "last_success": "2026-12-10T14:24:00.970784+00:00",
+    "last_failure": null,
+    "last_error": null,
+    "recent_window": [
+      true
+    ]
+  },
+  "ایمنا — محیط زیست": {
+    "total_runs": 1,
+    "success_runs": 1,
+    "total_items": 30,
+    "last_success": "2026-12-10T14:24:00.970808+00:00",
+    "last_failure": null,
+    "last_error": null,
+    "recent_window": [
+      true
+    ]
+  },
+  "روزنامه اطلاعات — گردشگری و محیط زیست": {
+    "total_runs": 1,
+    "success_runs": 1,
+    "total_items": 30,
+    "last_success": "2026-12-10T14:24:00.970829+00:00",
+    "last_failure": null,
+    "last_error": null,
+    "recent_window": [
+      true
+    ]
+  },
+  "ایرنا — همه اخبار": {
+    "total_runs": 1,
+    "success_runs": 1,
+    "total_items": 30,
+    "last_success": "2026-12-10T14:24:00.970851+00:00",
+    "last_failure": null,
+    "last_error": null,
+    "recent_window": [
+      true
+    ]
+  },
+  "همشهری آنلاین": {
+    "total_runs": 1,
+    "success_runs": 1,
+    "total_items": 30,
+    "last_success": "2026-12-10T14:24:00.970871+00:00",
+    "last_failure": null,
+    "last_error": null,
+    "recent_window": [
+      true
+    ]
+  },
+  "ایمنا — اصفهان": {
+    "total_runs": 1,
+    "success_runs": 1,
+    "total_items": 30,
+    "last_success": "2026-12-10T14:24:00.970890+00:00",
+    "last_failure": null,
+    "last_error": null,
+    "recent_window": [
+      true
+    ]
+  },
+  "BBC Persian Science": {
+    "total_runs": 1,
+    "success_runs": 1,
+    "total_items": 29,
+    "last_success": "2026-12-10T14:24:00.970910+00:00",
+    "last_failure": null,
+    "last_error": null,
+    "recent_window": [
+      true
+    ]
+  },
+  "BBC Science & Environment": {
+    "total_runs": 1,
+    "success_runs": 1,
+    "total_items": 35,
+    "last_success": "2026-12-10T14:24:00.970930+00:00",
+    "last_failure": null,
+    "last_error": null,
+    "recent_window": [
+      true
+    ]
+  },
+  "DW Persian": {
+    "total_runs": 1,
+    "success_runs": 1,
+    "total_items": 21,
+    "last_success": "2026-12-10T14:24:00.970950+00:00",
+    "last_failure": null,
+    "last_error": null,
+    "recent_window": [
+      true
+    ]
+  },
+  "UNEP News": {
+    "total_runs": 1,
+    "success_runs": 0,
+    "total_items": 0,
+    "last_success": null,
+    "last_failure": "2026-12-10T14:24:00.970969+00:00",
+    "last_error": "HTTP 404",
+    "recent_window": [
+      false
+    ]
+  },
+  "UNEP Finance Initiative": {
+    "total_runs": 1,
+    "success_runs": 1,
+    "total_items": 10,
+    "last_success": "2026-12-10T14:24:00.971008+00:00",
+    "last_failure": null,
+    "last_error": null,
+    "recent_window": [
+      true
+    ]
+  },
+  "EU Environment News": {
+    "total_runs": 1,
+    "success_runs": 1,
+    "total_items": 30,
+    "last_success": "2026-12-10T14:24:00.971029+00:00",
+    "last_failure": null,
+    "last_error": null,
+    "recent_window": [
+      true
+    ]
+  },
+  "Tehran Times — Society": {
+    "total_runs": 1,
+    "success_runs": 1,
+    "total_items": 30,
+    "last_success": "2026-12-10T14:24:00.971047+00:00",
+    "last_failure": null,
+    "last_error": null,
+    "recent_window": [
+      true
+    ]
+  }
 }
