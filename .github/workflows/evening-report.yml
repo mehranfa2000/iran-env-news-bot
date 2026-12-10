@@ -1,27 +1,16 @@
 # .github/workflows/evening-report.yml
 # Smart Media Monitoring System v5.1.0
 # گزارش مدیریتی عصر — هدف: ۱۸:۰۰ به وقت تهران
-#
-# نکته مهم: cron در GitHub Actions بر اساس UTC است.
-# تهران:
-# - نیمه اول سال (DST): UTC+4:30  → 18:00 تهران = 13:30 UTC
-# - نیمه دوم سال (بدون DST): UTC+3:30 → 18:00 تهران = 14:30 UTC
-#
-# برای اینکه در تمام سال درست اجرا شود، دو cron تعریف می‌کنیم
-# و داخل report_runner.py هم با detect_report_session کنترل پنجره انجام می‌شود.
 
 name: Evening Management Report (18:00 Tehran) v5.1
 
 on:
   workflow_dispatch:
   schedule:
-    # ۱۸:۰۰ تهران در حالت DST (UTC+4:30) => ۱۳:۳۰ UTC
     - cron: "30 13 * * *"
-    # ۱۸:۰۰ تهران در حالت Standard (UTC+3:30) => ۱۴:۳۰ UTC
     - cron: "30 14 * * *"
 
 concurrency:
-  # جلوگیری از race condition در commit پوشه data/
   group: data-commit
   cancel-in-progress: false
 
@@ -90,4 +79,5 @@ jobs:
           fi
 
           git commit -m "report: evening management report [skip ci]"
+          git pull --rebase origin main || true
           git push
