@@ -1,199 +1,231 @@
-#!/usr/bin/env python3
 # healthcheck.py
-# ECO INTELLIGENCE v5.1 — بررسی سلامت سیستم
+# ECO Intelligence v5.1 — بررسی سلامت سیستم
+# استفاده: python healthcheck.py [--json] [--quiet]
 
 from __future__ import annotations
 
+import argparse
 import json
-import os
 import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from src.config import (
+    ALERT_STATE_FILE,
+    ARCHIVE_INDEX_FILE,
+    ASSETS_DIR,
+    DATA_DIR,
+    NEWS_FILE,
+    RUN_STATS_FILE,
+    SEEN_UIDS_FILE,
+    SOURCE_HEALTH_FILE,
+    TOPIC_CLUSTERS_FILE,
+    USAGE_FILE,
+)
 
 
-def run_healthcheck(quiet: bool = False, as_json: bool = False) -> dict:
-    """
-    بررسی سلامت همه اجزای سیستم.
+# ─── checks ───────────────────────────────────────────────────────────────────
 
-    Returns:
-        dict با کلید 'healthy' و جزئیات هر بخش
-    """
-    checks: dict = {}
-
-    # ── ۱. فایل‌های داده ─────────────────────────────────────────────
-    from src.config import (
-        NEWS_FILE, RUN_STATS_FILE, SEEN_UIDS_FILE,
-        USAGE_FILE, SOURCE_HEALTH_FILE,
-        TOPIC_CLUSTERS_FILE, ALERT_STATE_FILE,
-        ARCHIVE_INDEX_FILE,
-    )
-
-    data_files = {
-        "news.json":           NEWS_FILE,
-        "run_stats.json":      RUN_STATS_FILE,
-        "seen_uids.json":      SEEN_UIDS_FILE,
-        "usage.json":          USAGE_FILE,
-        "source_health.json":  SOURCE_HEALTH_FILE,
+def check_data_files() -> dict:
+    required = {
+        "news.json":          NEWS_FILE,
+        "run_stats.json":     RUN_STATS_FILE,
+        "seen_uids.json":     SEEN_UIDS_FILE,
+        "usage.json":         USAGE_FILE,
+        "source_health.json": SOURCE_HEALTH_FILE,
         "topic_clusters.json": TOPIC_CLUSTERS_FILE,
-        "alert_state.json":    ALERT_STATE_FILE,
-        "archive_index.json":  ARCHIVE_INDEX_FILE,
+        "alert_state.json":   ALERT_STATE_FILE,
+        "archive_index.json": ARCHIVE_INDEX_FILE,
     }
-    files_ok  = {k: os.path.exists(v) for k, v in data_files.items()}
-    checks["data_files"] = {
-        "ok":     all(files_ok.values()),
-        "detail": files_ok,
-    }
+    detail = {name: Path(path).exists() for name, path in required.items()}
+    all_ok = all(detail.values())
+    return {"ok": all_ok, "detail": detail}
 
-    # ── ۲. تنظیمات محیطی ─────────────────────────────────────────────
-    from src.config import validate_config
-    missing = validate_config()
-    checks["config"] = {
-        "ok":     len(missing) == 0,
-        "missing": missing,
-    }
 
-    # ── ۳. storage ────────────────────────────────────────────────────
+def check_config() -> dict:
+    missing = []
+    try:
+        import os
+        for key in ["GEMINI_API_KEY", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHANNEL_ID"]:
+            if not os.environ.get(key):
+                missing.append(key)
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+    return {"ok": len(missing) == 0, "missing": missing}
+
+
+def check_storage() -> dict:
     try:
         from src.storage import Storage
         storage = Storage()
-        summary = storage.get_stats_summary()
-        checks["storage"] = {
-            "ok":          True,
-            "total_news":  summary.get("total_news", 0),
-            "total_runs":  summary.get("total_runs", 0),
-            "last_run_at": summary.get("last_run_at"),
-            "last_status": summary.get("last_run_status"),
-            "success_rate_24h": summary.get("success_rate_24h", 0),
+        items = storage.load_news_items()
+        last_run = storage.get_last_run()
+        rate = storage.get_success_rate_24h()
+        return {
+            "ok":               True,
+            "total_news":       len(items),
+            "total_runs":       len(storage.load_run_stats()),
+            "last_run_at":      last_run.get("started_at") if last_run else None,
+            "last_status":      last_run.get("status")     if last_run else None,
+            "success_rate_24h": round(rate, 3),
         }
-    except Exception as exc:
-        checks["storage"] = {"ok": False, "error": str(exc)}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
 
-    # ── ۴. AI usage ───────────────────────────────────────────────────
+
+def check_ai_usage() -> dict:
     try:
         from src.usage import UsageTracker
-        usage   = UsageTracker()
-        u_summary = usage.get_summary()
-        checks["ai_usage"] = {
-            "ok":               True,
-            "has_budget":       u_summary.get("has_budget", True),
-            "daily_tokens":     u_summary.get("daily_tokens", 0),
-            "daily_remaining":  u_summary.get("daily_remaining", 0),
-            "hourly_tokens":    u_summary.get("hourly_tokens", 0),
+        ut = UsageTracker()
+        has_budget = ut.has_budget_for_run()
+        daily_used, daily_rem = ut.daily_status()
+        hourly_used           = ut.hourly_used()
+        return {
+            "ok":              True,
+            "has_budget":      has_budget,
+            "daily_tokens":    daily_used,
+            "daily_remaining": daily_rem,
+            "hourly_tokens":   hourly_used,
         }
-    except Exception as exc:
-        checks["ai_usage"] = {"ok": False, "error": str(exc)}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
 
-    # ── ۵. منابع RSS ─────────────────────────────────────────────────
+
+def check_source_health() -> dict:
+    """بررسی سلامت منابع — با مقاومت در برابر ساختارهای مختلف فایل JSON."""
     try:
-        from src.source_health import SourceHealthTracker
-        health     = SourceHealthTracker()
-        h_summary  = health.get_summary()
-        checks["source_health"] = {
-            "ok":            h_summary.get("failure_rate", 0) < 0.8,
-            "total":         h_summary.get("total_sources", 0),
-            "healthy":       h_summary.get("healthy", 0),
-            "failed":        h_summary.get("failed", 0),
-            "failure_rate":  h_summary.get("failure_rate", 0),
+        p = Path(SOURCE_HEALTH_FILE)
+        if not p.exists():
+            return {"ok": True, "note": "no data yet", "total_sources": 0}
+
+        with open(p, encoding="utf-8") as f:
+            raw = json.load(f)
+
+        # ── پشتیبانی از دو ساختار ممکن ──────────────────────────────────────
+        # ساختار ۱: {"sources": {"name": {...}, ...}}
+        # ساختار ۲: {"sources": {"name": "ok"/"error", ...}}  ← قدیمی/ناصحیح
+        # ساختار ۳: {"name": {...}, ...}  ← بدون کلید sources
+        sources_raw = raw.get("sources", raw) if isinstance(raw, dict) else {}
+
+        total    = len(sources_raw)
+        healthy  = 0
+        degraded = 0
+        failed   = 0
+
+        for source_name, value in sources_raw.items():
+            # اگر value یک dict است (ساختار درست)
+            if isinstance(value, dict):
+                status = value.get("status", "unknown")
+                if status in ("ok", "healthy", "success"):
+                    healthy += 1
+                elif status in ("degraded", "warning"):
+                    degraded += 1
+                else:
+                    failed += 1
+            # اگر value یک string است (ساختار ساده)
+            elif isinstance(value, str):
+                if value in ("ok", "healthy", "success"):
+                    healthy += 1
+                elif value in ("degraded", "warning"):
+                    degraded += 1
+                else:
+                    failed += 1
+            # اگر value یک عدد است (success_count یا چیزی مشابه)
+            elif isinstance(value, (int, float)):
+                healthy += 1
+            else:
+                failed += 1
+
+        ok = failed == 0
+        return {
+            "ok":       ok,
+            "total":    total,
+            "healthy":  healthy,
+            "degraded": degraded,
+            "failed":   failed,
         }
-    except Exception as exc:
-        checks["source_health"] = {"ok": False, "error": str(exc)}
 
-    # ── ۶. آرشیو ─────────────────────────────────────────────────────
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
+def check_archive() -> dict:
     try:
-        from src.archive import get_archive_summary
-        arc = get_archive_summary()
-        checks["archive"] = {
+        from src.archive import get_archive_index
+        index = get_archive_index()
+        reports = index.get("reports", [])
+        total_size = sum(r.get("size_bytes", 0) for r in reports)
+        return {
             "ok":             True,
-            "total_reports":  arc.get("total_reports", 0),
-            "total_size_mb":  arc.get("total_size_mb", 0),
+            "total_reports":  len(reports),
+            "total_size_mb":  round(total_size / 1_048_576, 2),
         }
-    except Exception as exc:
-        checks["archive"] = {"ok": False, "error": str(exc)}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
 
-    # ── ۷. فونت‌ها ────────────────────────────────────────────────────
-    from src.config import FONT_REGULAR_PATH, FONT_BOLD_PATH, LOGO_PATH
-    checks["assets"] = {
-        "ok": os.path.exists(FONT_REGULAR_PATH),
-        "font_regular": os.path.exists(FONT_REGULAR_PATH),
-        "font_bold":    os.path.exists(FONT_BOLD_PATH),
-        "logo":         os.path.exists(LOGO_PATH),
+
+def check_assets() -> dict:
+    assets = Path(ASSETS_DIR)
+    font_r = (assets / "Vazirmatn-Regular.ttf").exists()
+    font_b = (assets / "Vazirmatn-Bold.ttf").exists()
+    logo   = (assets / "logo.png").exists()
+    return {
+        "ok":           font_r and font_b,
+        "font_regular": font_r,
+        "font_bold":    font_b,
+        "logo":         logo,
     }
 
-    # ── نتیجه کلی ────────────────────────────────────────────────────
-    # config و storage اجباری هستند؛ بقیه اختیاری
-    critical_ok = (
-        checks["config"]["ok"]
-        and checks.get("storage", {}).get("ok", False)
-    )
 
-    result = {
-        "healthy":  critical_ok,
-        "checks":   checks,
+# ─── runner ───────────────────────────────────────────────────────────────────
+
+def run_all_checks() -> dict:
+    checks = {
+        "data_files":    check_data_files(),
+        "config":        check_config(),
+        "storage":       check_storage(),
+        "ai_usage":      check_ai_usage(),
+        "source_health": check_source_health(),
+        "archive":       check_archive(),
+        "assets":        check_assets(),
+    }
+
+    total  = len(checks)
+    passed = sum(1 for c in checks.values() if c.get("ok", False))
+    failed = total - passed
+
+    return {
+        "healthy": failed == 0,
+        "checks":  checks,
         "summary": {
-            "total_checks":  len(checks),
-            "passed":        sum(1 for c in checks.values() if c.get("ok")),
-            "failed":        sum(1 for c in checks.values() if not c.get("ok")),
+            "total_checks": total,
+            "passed":       passed,
+            "failed":       failed,
         },
     }
 
-    if as_json:
-        print(json.dumps(result, ensure_ascii=False, indent=2))
-    elif not quiet:
-        _print_human(result, checks)
 
-    return result
-
-
-def _print_human(result: dict, checks: dict) -> None:
-    """نتیجه را به شکل خوانا چاپ می‌کند."""
-    overall = "✅ سالم" if result["healthy"] else "❌ مشکل دارد"
-    print(f"\n{'═'*50}")
-    print(f"  ECO Intelligence v5.1 — Health Check")
-    print(f"  وضعیت کلی: {overall}")
-    print(f"{'═'*50}")
-
-    labels = {
-        "data_files":     "فایل‌های داده",
-        "config":         "تنظیمات",
-        "storage":        "ذخیره‌سازی",
-        "ai_usage":       "سهمیه AI",
-        "source_health":  "منابع RSS",
-        "archive":        "آرشیو",
-        "assets":         "فونت و لوگو",
-    }
-
-    for key, label in labels.items():
-        check = checks.get(key, {})
-        icon  = "✅" if check.get("ok") else "❌"
-        print(f"  {icon} {label}")
-
-        # جزئیات مفید
-        if key == "storage" and check.get("ok"):
-            print(f"     اخبار: {check.get('total_news', 0)} | "
-                  f"اجراها: {check.get('total_runs', 0)} | "
-                  f"موفقیت: {check.get('success_rate_24h', 0)*100:.0f}%")
-        elif key == "ai_usage" and check.get("ok"):
-            budget = "✅" if check.get("has_budget") else "❌"
-            print(f"     سهمیه: {budget} | "
-                  f"روزانه: {check.get('daily_tokens', 0):,} token")
-        elif key == "source_health" and check.get("ok"):
-            print(f"     سالم: {check.get('healthy', 0)}"
-                  f"/{check.get('total', 0)}")
-        elif key == "config" and not check.get("ok"):
-            print(f"     ⚠ موجود نیست: {', '.join(check.get('missing', []))}")
-
-    summary = result.get("summary", {})
-    print(f"{'─'*50}")
-    print(
-        f"  نتیجه: {summary.get('passed', 0)} از "
-        f"{summary.get('total_checks', 0)} بررسی موفق"
-    )
-    print(f"{'═'*50}\n")
-
+# ─── entry point ──────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
-    quiet   = "--quiet"   in sys.argv or "-q" in sys.argv
-    as_json = "--json"    in sys.argv
+    parser = argparse.ArgumentParser(description="ECO Intelligence v5.1 — Healthcheck")
+    parser.add_argument("--json",  action="store_true", help="خروجی JSON")
+    parser.add_argument("--quiet", action="store_true", help="فقط خطاها")
+    args = parser.parse_args()
 
-    result = run_healthcheck(quiet=quiet, as_json=as_json)
+    result = run_all_checks()
+
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=1, default=str))
+    elif not args.quiet:
+        status = "✅ سالم" if result["healthy"] else "❌ مشکل دارد"
+        print(f"\nECO Intelligence v5.1 — وضعیت سیستم: {status}")
+        print(f"بررسی‌ها: {result['summary']['passed']}/{result['summary']['total_checks']} موفق\n")
+        for name, check in result["checks"].items():
+            icon = "✅" if check.get("ok") else "❌"
+            print(f"  {icon} {name}")
+            if not check.get("ok"):
+                err = check.get("error") or check.get("missing") or check.get("detail", "")
+                print(f"       → {err}")
+
     sys.exit(0 if result["healthy"] else 1)
