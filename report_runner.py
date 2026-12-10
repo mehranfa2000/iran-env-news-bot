@@ -1,26 +1,12 @@
-# report_runner.py
-# -*- coding: utf-8 -*-
 """
-Report Runner (v5.1)
---------------------
-وظیفه: اجرای چرخه تولید گزارش مدیریتی (صبح ۰۶:۰۰ / عصر ۱۸:۰۰ تهران).
+Smart Media Monitoring System v5.1.0
+File: report_runner.py
+Description: Management report generator — morning (06:00) and evening (18:00) Tehran time.
 
-ترتیب اجرا:
-  ۱. راه‌اندازی logging
-  ۲. تشخیص session (morning / evening) با detect_report_session()
-  ۳. ساخت ReportData از report_builder
-  ۴. تولید PDF از pdf_generator
-  ۵. تولید DOCX از word_generator
-  ۶. ثبت در آرشیو (archive)
-  ۷. ارسال PDF + DOCX به تلگرام (sender)
-  ۸. ارسال خلاصه متنی به تلگرام
-  ۹. به‌روزرسانی usage و run_stats
-
-نکات:
-- اگر session تشخیص داده نشد (خارج از پنجره ±۴۵ دقیقه)، با آرگومان --session اجرا می‌شود.
-- هر مرحله در try/except مستقل است تا خطای یک مرحله کل گزارش را متوقف نکند.
-- گزارش در هر صورت (با یا بدون AI، با یا بدون PDF) تولید می‌شود.
-- timezone رسمی: Asia/Tehran.
+Usage:
+    python report_runner.py --session morning
+    python report_runner.py --session evening
+    python report_runner.py --session morning --force
 """
 
 from __future__ import annotations
@@ -30,452 +16,297 @@ import logging
 import os
 import sys
 import traceback
+import uuid
+from datetime import datetime
+from pathlib import Path
+from typing import Optional
 
-# ── اطمینان از وجود src در path ──────────────────────────────
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# ── path setup ───────────────────────────────────────────────
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from src.config import (
     DATA_DIR,
-    LOG_FILE,
+    LOG_DIR,
+    MORNING_REPORT_HOUR,
+    EVENING_REPORT_HOUR,
     ORG_NAME,
-    ORG_REPORT_TITLE,
-    REPORTS_DIR,
 )
-from src.logging_setup import (
-    log_report_end,
-    log_report_start,
-    setup_logging,
-    setup_report_logging,
-)
-from src.models import ReportData, ReportSession
+from src.logging_setup import setup_logging, setup_report_logging, log_report_start, log_report_end
+from src.models import RunStats, RunStatus, ReportData
 from src.utils import (
     detect_report_session,
-    gregorian_to_shamsi_full,
+    get_report_window,
     now_shamsi,
+    now_shamsi_full,
+    tehran_now,
     utcnow,
 )
 
 
-# ─────────────────────────────────────────────
-# راه‌اندازی
-# ─────────────────────────────────────────────
-
+# ══════════════════════════════════════════════════════════════
+# تنظیم لاگ
+# ══════════════════════════════════════════════════════════════
 def _setup() -> logging.Logger:
-    os.makedirs(DATA_DIR,    exist_ok=True)
-    os.makedirs(REPORTS_DIR, exist_ok=True)
-    setup_logging(log_file=LOG_FILE)
-    setup_report_logging()
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    (DATA_DIR / "reports" / "morning").mkdir(parents=True, exist_ok=True)
+    (DATA_DIR / "reports" / "evening").mkdir(parents=True, exist_ok=True)
+
+    setup_logging()
+    setup_report_logging(LOG_DIR / "reports.log")
     return logging.getLogger("report_runner")
 
 
-# ─────────────────────────────────────────────
+# ══════════════════════════════════════════════════════════════
 # تشخیص session
-# ─────────────────────────────────────────────
-
-def _resolve_session(forced: str | None, log: logging.Logger) -> str:
-    """
-    تعیین session با این اولویت:
-    1. آرگومان خط فرمان (--session morning/evening)
-    2. detect_report_session() با tolerance=45 دقیقه
-    3. fallback: evening
-    """
-    if forced in (ReportSession.MORNING.value, ReportSession.EVENING.value):
+# ══════════════════════════════════════════════════════════════
+def _resolve_session(forced: Optional[str], log: logging.Logger) -> str:
+    if forced:
         log.info("Session از آرگومان: %s", forced)
         return forced
 
-    detected = detect_report_session(utcnow(), tolerance_minutes=45)
+    detected = detect_report_session(reference_dt=tehran_now(), tolerance_minutes=45)
     if detected:
         log.info("Session تشخیص داده شد: %s", detected)
         return detected
 
-    log.warning("Session خارج از پنجره زمانی است — پیش‌فرض: evening")
-    return ReportSession.EVENING.value
+    # fallback بر اساس ساعت تهران
+    hour = tehran_now().hour
+    session = "morning" if hour < 12 else "evening"
+    log.info("Session fallback بر اساس ساعت %d تهران: %s", hour, session)
+    return session
 
 
-# ─────────────────────────────────────────────
-# ساخت پیام خلاصه تلگرام
-# ─────────────────────────────────────────────
+# ══════════════════════════════════════════════════════════════
+# بررسی پنجره زمانی
+# ══════════════════════════════════════════════════════════════
+def _in_time_window(session: str, force: bool, log: logging.Logger) -> bool:
+    if force:
+        log.info("--force فعال است — بررسی پنجره زمانی نادیده گرفته می‌شود.")
+        return True
 
-def _build_summary_message(data: ReportData) -> str:
-    """
-    پیام متنی HTML برای ارسال خلاصه گزارش به تلگرام.
-    """
-    session_fa = "صبح (۰۶:۰۰)" if data.session == "morning" else "عصر (۱۸:۰۰)"
-    s = data.stats
-
-    # آمار کمی
-    neg_pct = round(s.negative_news / s.total_news * 100) if s.total_news else 0
-    pos_pct = round(s.positive_news / s.total_news * 100) if s.total_news else 0
-
-    # برچسب وضعیت کلی
-    if s.critical_news >= 3 or neg_pct >= 60:
-        overall_icon = "🔴"
-        overall_lbl  = "وضعیت نگران‌کننده"
-    elif neg_pct >= 40:
-        overall_icon = "🟠"
-        overall_lbl  = "وضعیت نیازمند توجه"
-    elif pos_pct >= 50:
-        overall_icon = "🟢"
-        overall_lbl  = "وضعیت مطلوب"
+    now_hr = tehran_now().hour
+    if session == "morning":
+        in_window = (MORNING_REPORT_HOUR - 1) <= now_hr <= (MORNING_REPORT_HOUR + 1)
     else:
-        overall_icon = "🔵"
-        overall_lbl  = "وضعیت متعادل"
+        in_window = (EVENING_REPORT_HOUR - 1) <= now_hr <= (EVENING_REPORT_HOUR + 1)
 
-    ai_note = "🤖 تحلیل هوشمند" if data.ai_used else "⚙️ تحلیل الگوریتمی"
-
-    lines = [
-        f"📊 <b>{ORG_REPORT_TITLE}</b>",
-        f"🕐 گزارش {session_fa} — {data.shamsi_date}",
-        f"📅 بازه: {data.window_start_shamsi} تا {data.window_end_shamsi}",
-        "━━━━━━━━━━━━━━━━",
-        f"{overall_icon} <b>{overall_lbl}</b>",
-        "",
-        f"📰 کل اخبار: <b>{s.total_news}</b>",
-        f"✅ مثبت: {s.positive_news} ({pos_pct}٪)  "
-        f"⚠️ منفی: {s.negative_news} ({neg_pct}٪)",
-    ]
-
-    if s.critical_news:
-        lines.append(f"🚨 بحرانی: <b>{s.critical_news}</b>")
-    if s.org_related_news:
-        lines.append(f"🏛 مرتبط با سازمان: {s.org_related_news}")
-    if s.opportunity_news:
-        lines.append(f"💡 فرصت: {s.opportunity_news}")
-
-    lines.append("")
-    lines.append("━━━━━━━━━━━━━━━━")
-
-    # خلاصه مدیریتی (۳ خط اول)
-    if data.executive_summary:
-        summary_lines = [
-            ln.strip()
-            for ln in data.executive_summary.splitlines()
-            if ln.strip()
-        ][:3]
-        if summary_lines:
-            lines.append("📋 <b>خلاصه مدیریتی:</b>")
-            lines.extend(summary_lines)
-            lines.append("")
-
-    # پیشنهاد اقدام (۲ مورد اول)
-    if data.management_actions:
-        action_lines = [
-            ln.strip()
-            for ln in data.management_actions.splitlines()
-            if ln.strip()
-        ][:2]
-        if action_lines:
-            lines.append("📌 <b>پیشنهاد اقدام:</b>")
-            lines.extend(action_lines)
-            lines.append("")
-
-    lines.append(f"{ai_note}  |  <code>{data.report_id}</code>")
-
-    return "\n".join(lines)
-
-
-# ─────────────────────────────────────────────
-# اجرای اصلی
-# ─────────────────────────────────────────────
-
-def _run_report(session: str, log: logging.Logger) -> ReportData:
-    """
-    اجرای کامل چرخه تولید گزارش.
-    خروجی: ReportData (همیشه؛ حتی در صورت خطا در مراحل اختیاری)
-    """
-    log_report_start(log, session)
-    ref = utcnow()
-
-    # ══════════════════════════════════════════
-    # مرحله ۱: ساخت ReportData
-    # ══════════════════════════════════════════
-    data: ReportData | None = None
-    try:
-        from src.report_builder import build_report
-        data = build_report(session=session, reference_dt=ref)
+    if not in_window:
         log.info(
-            "ReportBuilder: id=%s | news=%s | ai=%s | fallback=%s",
-            data.report_id,
-            data.stats.total_news if data.stats else 0,
-            data.ai_used,
-            data.fallback_used,
+            "خارج از پنجره زمانی گزارش %s (ساعت تهران: %d) — خروج بدون خطا.",
+            session,
+            now_hr,
         )
-    except Exception as e:
-        log.error("ReportBuilder خطا: %s", e, exc_info=True)
-        # ساخت ReportData خالی برای ادامه مراحل
-        from src.models import ReportStats
-        from src.utils import (
-            build_shamsi_report_id,
-            shamsi_date_label,
-            shamsi_time_str,
-            window_label_shamsi,
-        )
-        start_lbl, end_lbl = window_label_shamsi(session, ref)
-        data = ReportData(
-            report_id           = build_shamsi_report_id(session, ref),
-            session             = session,
-            generated_utc       = ref.isoformat(),
-            shamsi_date         = shamsi_date_label(ref),
-            shamsi_time         = shamsi_time_str(ref),
-            window_start_utc    = ref.isoformat(),
-            window_end_utc      = ref.isoformat(),
-            window_start_shamsi = start_lbl,
-            window_end_shamsi   = end_lbl,
-            stats               = ReportStats(
-                total_news=0, positive_news=0, negative_news=0,
-                neutral_news=0, org_related_news=0, critical_news=0,
-                disaster_news=0, national_news=0, provincial_news=0,
-                high_priority=0, opportunity_news=0,
-                top_sources=[], by_category={}, by_province={},
-            ),
-            executive_summary    = "",
-            qualitative_analysis = "",
-            management_actions   = "",
-            top_news             = [],
-            followup_topics      = [],
-            json_path            = "",
-            pdf_path             = "",
-            docx_path            = "",
-            ai_used              = False,
-            fallback_used        = True,
-            error_message        = f"report_builder_error: {e}",
-        )
+    return in_window
 
-    # ══════════════════════════════════════════
-    # مرحله ۲: تولید PDF
-    # ══════════════════════════════════════════
+
+# ══════════════════════════════════════════════════════════════
+# پیام خلاصه تلگرام
+# ══════════════════════════════════════════════════════════════
+def _build_summary_message(data: ReportData) -> str:
+    session_fa  = "صبح" if data.session == "morning" else "عصر"
+    ai_icon     = "🤖" if data.ai_used else "📝"
+    stats       = data.stats
+
+    # ۲ پیشنهاد اقدام اول
+    actions     = data.management_actions or ""
+    action_lines = [
+        line.strip() for line in actions.splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ][:2]
+    actions_text = "\n".join(f"  • {a}" for a in action_lines) if action_lines else "  —"
+
+    return (
+        f"{ai_icon} <b>خلاصه گزارش مدیریتی {session_fa}</b>\n"
+        f"📅 {data.shamsi_date} — {data.shamsi_time}\n"
+        f"━━━━━━━━━━━━━━━━\n"
+        f"📰 کل اخبار: <b>{stats.total_news}</b>  |  "
+        f"🚨 بحرانی: <b>{stats.critical_news}</b>  |  "
+        f"📉 منفی: <b>{stats.negative_news}</b>\n"
+        f"💚 مثبت: <b>{stats.positive_news}</b>  |  "
+        f"🏛 سازمانی: <b>{stats.org_related_news}</b>\n"
+        f"━━━━━━━━━━━━━━━━\n"
+        f"💡 <b>پیشنهاد اقدام:</b>\n{actions_text}\n"
+        f"━━━━━━━━━━━━━━━━\n"
+        f"🕐 بازه: {data.window_start_shamsi} ← {data.window_end_shamsi}"
+    )
+
+
+# ══════════════════════════════════════════════════════════════
+# اجرای اصلی گزارش
+# ══════════════════════════════════════════════════════════════
+def _run_report(session: str, log: logging.Logger) -> ReportData:
+    ref = tehran_now()
+
+    # ── log شروع ────────────────────────────────────────────
+    log_report_start(log, session, now_shamsi())
+
+    # ── ۱. ساخت گزارش ───────────────────────────────────────
+    from src.report_builder import build_report
+    from src.storage import get_storage
+
+    storage = get_storage()
+    log.info("▶ build_report session=%s", session)
+    data = build_report(session=session, reference_dt=ref, storage=storage)
+    log.info("✔ build_report — اخبار: %d | AI: %s", data.stats.total_news, data.ai_used)
+
+    # ── ۲. PDF ──────────────────────────────────────────────
     pdf_ok = False
     try:
         from src.pdf_generator import generate_pdf
-        pdf_path = generate_pdf(data)
-        data.pdf_path = pdf_path
-        pdf_ok = True
-        log.info("PDF: ✅ %s", pdf_path)
-    except Exception as e:
-        log.error("PDF خطا: %s", e, exc_info=True)
-        if not data.error_message:
-            data.error_message = f"pdf: {e}"
+        from src.config import MORNING_REPORTS_DIR, EVENING_REPORTS_DIR
 
-    # ══════════════════════════════════════════
-    # مرحله ۳: تولید DOCX
-    # ══════════════════════════════════════════
+        out_dir  = MORNING_REPORTS_DIR if session == "morning" else EVENING_REPORTS_DIR
+        out_dir.mkdir(parents=True, exist_ok=True)
+        pdf_path = out_dir / f"{data.report_id}.pdf"
+
+        data.pdf_path = generate_pdf(data, str(pdf_path))
+        pdf_ok = True
+        log.info("✔ PDF ساخته شد: %s", data.pdf_path)
+    except Exception as e:
+        log.error("PDF خطا: %s\n%s", e, traceback.format_exc())
+
+    # ── ۳. Word ─────────────────────────────────────────────
     docx_ok = False
     try:
         from src.word_generator import generate_docx
-        docx_path = generate_docx(data)
-        data.docx_path = docx_path
-        docx_ok = True
-        log.info("DOCX: ✅ %s", docx_path)
-    except Exception as e:
-        log.error("DOCX خطا: %s", e, exc_info=True)
-        if not data.error_message:
-            data.error_message = f"docx: {e}"
+        from src.config import MORNING_REPORTS_DIR, EVENING_REPORTS_DIR
 
-    # ══════════════════════════════════════════
-    # مرحله ۴: ثبت در آرشیو
-    # ══════════════════════════════════════════
+        out_dir   = MORNING_REPORTS_DIR if session == "morning" else EVENING_REPORTS_DIR
+        out_dir.mkdir(parents=True, exist_ok=True)
+        docx_path = out_dir / f"{data.report_id}.docx"
+
+        data.docx_path = generate_docx(data, str(docx_path))
+        docx_ok = True
+        log.info("✔ Word ساخته شد: %s", data.docx_path)
+    except Exception as e:
+        log.error("Word خطا: %s\n%s", e, traceback.format_exc())
+
+    # ── ۴. ثبت در آرشیو ─────────────────────────────────────
     try:
         from src.archive import register_report, refresh_report_files
         register_report(data)
         refresh_report_files(data.report_id)
-        log.info("Archive: گزارش %s ثبت شد", data.report_id)
+        log.info("✔ آرشیو ثبت شد: %s", data.report_id)
     except Exception as e:
-        log.warning("Archive خطا: %s", e, exc_info=True)
+        log.error("Archive خطا: %s", e)
 
-    # ══════════════════════════════════════════
-    # مرحله ۵: ارسال فایل‌ها به تلگرام
-    # ══════════════════════════════════════════
-    session_fa = "صبح" if session == ReportSession.MORNING.value else "عصر"
-
-    # PDF
+    # ── ۵. ارسال PDF به تلگرام ──────────────────────────────
     if pdf_ok and data.pdf_path:
         try:
             from src.sender import send_document
-            caption = (
-                f"📄 گزارش مدیریتی {session_fa} — {data.shamsi_date}\n"
-                f"📰 {data.stats.total_news if data.stats else 0} خبر | "
-                f"🚨 {data.stats.critical_news if data.stats else 0} بحرانی"
+            session_fa = "صبح" if session == "morning" else "عصر"
+            caption    = (
+                f"📋 گزارش مدیریتی {session_fa}\n"
+                f"📅 {data.shamsi_date} — {data.shamsi_time}\n"
+                f"🏛 {ORG_NAME}"
             )
-            ok = send_document(
-                file_path = data.pdf_path,
-                caption   = caption,
-                filename  = f"report_{data.report_id}.pdf",
-            )
-            log.info("ارسال PDF: %s", "✅" if ok else "❌")
+            filename = f"report_{data.report_id}.pdf"
+            ok = send_document(data.pdf_path, caption=caption, filename=filename)
+            log.info("ارسال PDF: %s", "✔ موفق" if ok else "✗ ناموفق")
         except Exception as e:
-            log.warning("ارسال PDF خطا: %s", e, exc_info=True)
+            log.error("ارسال PDF خطا: %s", e)
 
-    # DOCX
+    # ── ۶. ارسال Word به تلگرام ─────────────────────────────
     if docx_ok and data.docx_path:
         try:
             from src.sender import send_document
-            caption = (
-                f"📝 گزارش مدیریتی {session_fa} (Word) — {data.shamsi_date}"
+            session_fa = "صبح" if session == "morning" else "عصر"
+            caption    = (
+                f"📄 نسخه Word — گزارش {session_fa}\n"
+                f"📅 {data.shamsi_date}"
             )
-            ok = send_document(
-                file_path = data.docx_path,
-                caption   = caption,
-                filename  = f"report_{data.report_id}.docx",
-            )
-            log.info("ارسال DOCX: %s", "✅" if ok else "❌")
+            filename = f"report_{data.report_id}.docx"
+            ok = send_document(data.docx_path, caption=caption, filename=filename)
+            log.info("ارسال Word: %s", "✔ موفق" if ok else "✗ ناموفق")
         except Exception as e:
-            log.warning("ارسال DOCX خطا: %s", e, exc_info=True)
+            log.error("ارسال Word خطا: %s", e)
 
-    # ══════════════════════════════════════════
-    # مرحله ۶: ارسال خلاصه متنی
-    # ══════════════════════════════════════════
+    # ── ۷. ارسال خلاصه متنی ─────────────────────────────────
     try:
         from src.sender import send_text
         summary_msg = _build_summary_message(data)
-        ok = send_text(summary_msg, disable_preview=True)
-        log.info("ارسال خلاصه متنی: %s", "✅" if ok else "❌")
+        ok = send_text(summary_msg)
+        log.info("ارسال خلاصه متنی: %s", "✔ موفق" if ok else "✗ ناموفق")
     except Exception as e:
-        log.warning("ارسال خلاصه متنی خطا: %s", e, exc_info=True)
+        log.error("ارسال خلاصه خطا: %s", e)
 
-    # ══════════════════════════════════════════
-    # مرحله ۷: ذخیره در run_stats
-    # ══════════════════════════════════════════
+    # ── ذخیره run stats ──────────────────────────────────────
     try:
-        from src.models import RunStats, RunStatus
-        from src.storage import get_storage
-
-        report_run_stats = RunStats.new()
-        report_run_stats.run_id = f"report_{data.report_id}"
-
-        # آمار از ReportData
-        if data.stats:
-            report_run_stats.articles_raw = data.stats.total_news
-            report_run_stats.articles_new = data.stats.total_news
-
-        report_run_stats.ai_analysis_done = 1 if data.ai_used else 0
-        report_run_stats.error_message    = data.error_message or ""
-
-        final_status = (
-            RunStatus.FAILED
-            if (not pdf_ok and not docx_ok and data.error_message)
-            else RunStatus.SUCCESS
-        )
-        report_run_stats.finish(status=final_status)
-
-        storage = get_storage()
-        storage.append_run_stats(report_run_stats)
-        storage.save_run_stats()
-
+        run_stats         = RunStats.new()
+        run_stats.run_id  = f"report_{data.report_id}"
+        run_stats.finish(RunStatus.SUCCESS if not data.error_message else RunStatus.PARTIAL)
+        storage.save_run_stats(run_stats)
     except Exception as e:
-        log.warning("RunStats ذخیره ناموفق: %s", e, exc_info=True)
+        log.error("ذخیره run_stats خطا: %s", e)
 
-    # ══════════════════════════════════════════
-    # پایان
-    # ══════════════════════════════════════════
-    log_report_end(
-        log,
-        session  = session,
-        report_id= data.report_id,
-        pdf_ok   = pdf_ok,
-        docx_ok  = docx_ok,
-        ai_used  = data.ai_used,
-        news_count = data.stats.total_news if data.stats else 0,
-    )
+    # ── log پایان ───────────────────────────────────────────
+    log_report_end(log, session, data.stats.total_news, data.ai_used)
 
     return data
 
 
-# ─────────────────────────────────────────────
+# ══════════════════════════════════════════════════════════════
 # CLI
-# ─────────────────────────────────────────────
-
+# ══════════════════════════════════════════════════════════════
 def _parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description=f"{ORG_NAME} — تولید گزارش مدیریتی",
-        formatter_class=argparse.RawTextHelpFormatter,
+    p = argparse.ArgumentParser(
+        description=f"{ORG_NAME} — تولید گزارش مدیریتی v5.1"
     )
-    parser.add_argument(
+    p.add_argument(
         "--session",
         choices=["morning", "evening"],
         default=None,
-        help=(
-            "جلسه گزارش:\n"
-            "  morning → گزارش صبح (۰۶:۰۰ تهران)\n"
-            "  evening → گزارش عصر (۱۸:۰۰ تهران)\n"
-            "  (پیش‌فرض: تشخیص خودکار)"
-        ),
+        help="نوع گزارش: morning یا evening",
     )
-    parser.add_argument(
+    p.add_argument(
         "--force",
         action="store_true",
         default=False,
-        help="اجرای اجباری حتی خارج از پنجره زمانی",
+        help="اجبار به تولید گزارش حتی خارج از پنجره زمانی",
     )
-    return parser.parse_args()
+    return p.parse_args()
 
-
-# ─────────────────────────────────────────────
-# نقطه ورودی
-# ─────────────────────────────────────────────
 
 def main() -> int:
-    """
-    نقطه ورودی اصلی.
-    خروجی: exit code (0 = موفق، 1 = خطای جدی)
-    """
-    args = _parse_args()
-    log  = _setup()
+    log = _setup()
 
     log.info("═" * 60)
-    log.info("▶  %s — تولید گزارش مدیریتی", ORG_NAME)
+    log.info("▶ %s — تولید گزارش مدیریتی", ORG_NAME)
     log.info("═" * 60)
 
-    # تشخیص session
-    ref = utcnow()
-    if args.force and not args.session:
-        # در حالت force بدون session، evening را انتخاب می‌کنیم
-        session = ReportSession.EVENING.value
-        log.info("حالت force: session=evening (پیش‌فرض)")
-    else:
-        session = _resolve_session(args.session, log)
+    args    = _parse_args()
+    session = _resolve_session(args.session, log)
 
-    # بررسی پنجره زمانی (اگر force نبود)
-    if not args.force and not args.session:
-        detected = detect_report_session(ref, tolerance_minutes=45)
-        if not detected:
-            log.warning(
-                "خارج از پنجره زمانی گزارش. "
-                "برای اجرای اجباری از --force استفاده کنید."
-            )
-            return 0  # exit موفق (نه خطا) چون این حالت عادی است
+    # بررسی پنجره زمانی
+    if not _in_time_window(session, args.force, log):
+        return 0
 
     try:
         data = _run_report(session=session, log=log)
-    except KeyboardInterrupt:
-        log.warning("Report runner با KeyboardInterrupt متوقف شد")
+
+        # exit code: 1 اگر هیچ فایلی تولید نشد و خطا داشت
+        if data.error_message and not data.pdf_path and not data.docx_path:
+            log.error("گزارش بدون فایل خروجی — exit 1")
+            return 1
+
+        log.info("✅ گزارش %s با موفقیت تولید شد: %s", session, data.report_id)
         return 0
+
     except Exception as e:
         log.critical("Report runner crash: %s\n%s", e, traceback.format_exc())
 
-        # آخرین تلاش: هشدار تلگرام
+        # هشدار تلگرام
         try:
             from src.sender import send_text
             send_text(
-                f"❌ <b>خطای بحرانی تولید گزارش {session}</b>\n"
+                f"🚨 <b>خطا در تولید گزارش {session}</b>\n"
                 f"<code>{str(e)[:300]}</code>"
             )
         except Exception:
             pass
 
         return 1
-
-    # exit code
-    if data.error_message and not data.pdf_path and not data.docx_path:
-        log.error("گزارش بدون فایل خروجی تولید شد: %s", data.error_message)
-        return 1
-
-    log.info(
-        "✅ گزارش کامل شد | id=%s | pdf=%s | docx=%s",
-        data.report_id,
-        "✅" if data.pdf_path and os.path.isfile(data.pdf_path)  else "❌",
-        "✅" if data.docx_path and os.path.isfile(data.docx_path) else "❌",
-    )
-    return 0
 
 
 if __name__ == "__main__":
