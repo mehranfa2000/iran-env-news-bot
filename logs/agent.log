@@ -2597,3 +2597,13 @@ TypeError: log_pipeline_end() got an unexpected keyword argument 'duration'
 2026-12-10 14:24:01 | INFO     | eco.pipeline         | ✔ Pipeline تمام شد | وضعیت: RunStatus.SUCCESS | زمان: 36.3s
 2026-12-10 14:24:01 | INFO     | eco.pipeline         |   منابع: 19/20 | دریافت: 527 | فیلتر: 377 | جدید: 351 | ارسال: 0
 2026-12-10 14:24:01 | DEBUG    | eco.pipeline.storage | run_stats ذخیره شد | status=RunStatus.SUCCESS
+2026-12-10 15:01:30 | CRITICAL | eco.pipeline         | خطای بحرانی در pipeline: cannot import name 'FEED_MAX_ITEMS_PER_RUN' from 'src.config' (/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/config.py)
+Traceback (most recent call last):
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/main.py", line 237, in <module>
+    result = _run_pipeline()
+             ^^^^^^^^^^^^^^^
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/main.py", line 32, in _run_pipeline
+    from src.collector    import collect_all_feeds
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/collector.py", line 15, in <module>
+    from src.config import (
+ImportError: cannot import name 'FEED_MAX_ITEMS_PER_RUN' from 'src.config' (/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/config.py)
