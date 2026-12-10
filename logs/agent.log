@@ -13,3 +13,75 @@ Traceback (most recent call last):
     log_report_start(log, session)
 TypeError: log_report_start() missing 1 required positional argument: 'shamsi_date'
 
+2026-12-10T09:09:08Z | DEBUG    | root                     | logging_setup.py:450 | ✅ logging راه‌اندازی شد — file=DEBUG console=INFO file_path=/home/runner/work/iran-env-news-bot/iran-env-news-bot/logs/agent.log
+2026-12-10T09:09:08Z | INFO     | main                     | main.py:336 | ════════════════════════════════════════════════════════════
+2026-12-10T09:09:08Z | INFO     | main                     | main.py:337 | ▶  سازمان حفاظت محیط زیست — پایش ساعتی شروع شد
+2026-12-10T09:09:08Z | INFO     | main                     | main.py:338 | ════════════════════════════════════════════════════════════
+2026-12-10T09:09:08Z | INFO     | main                     | logging_setup.py:622 | ============================================================
+2026-12-10T09:09:08Z | INFO     | main                     | logging_setup.py:623 | 🚀 شروع pipeline — run_id=149b0795
+2026-12-10T09:09:08Z | INFO     | main                     | logging_setup.py:624 | 🕐 زمان: 2026-12-10 12:39:08 تهران / 2026-12-10T09:09:08Z UTC
+2026-12-10T09:09:08Z | INFO     | main                     | logging_setup.py:629 | ============================================================
+2026-12-10T09:09:08Z | DEBUG    | src.storage              | storage.py:1151 | StorageManager singleton ایجاد شد.
+2026-12-10T09:09:09Z | ERROR    | main                     | main.py:96 | Collector خطا: cannot import name 'USER_AGENT' from 'src.config' (/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/config.py)
+Traceback (most recent call last):
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/main.py", line 83, in _run_pipeline
+    from src.collector import collect_all_feeds
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/collector.py", line 37, in <module>
+    from .config import (
+ImportError: cannot import name 'USER_AGENT' from 'src.config' (/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/config.py)
+2026-12-10T09:09:09Z | WARNING  | main                     | main.py:139 | SourceHealth خطا: cannot import name 'USER_AGENT' from 'src.config' (/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/config.py)
+Traceback (most recent call last):
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/main.py", line 104, in _run_pipeline
+    from src.collector import collect_all_feeds as _c  # noqa: F401
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/collector.py", line 37, in <module>
+    from .config import (
+ImportError: cannot import name 'USER_AGENT' from 'src.config' (/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/config.py)
+2026-12-10T09:09:09Z | INFO     | src.filter               | filter.py:377 | Filter done | raw=0 passed=0 rejected=0 critical=0 org_related=0
+2026-12-10T09:09:09Z | INFO     | main                     | main.py:152 | Filter: raw=0 passed=0 rejected=0
+2026-12-10T09:09:09Z | INFO     | src.analyzer             | analyzer.py:439 | Analyzer done | analyzed=0 | sentiments={'positive': 0, 'negative': 0, 'neutral': 0, '': 0} | geo={'national': 0, 'provincial': 0, 'international': 0, '': 0} | priority={'critical': 0, 'high': 0, 'medium': 0, 'low': 0, '': 0}
+2026-12-10T09:09:09Z | INFO     | main                     | main.py:171 | Analyzer: analyzed=0 | sentiment={'positive': 0, 'negative': 0, 'neutral': 0, '': 0}
+2026-12-10T09:09:09Z | INFO     | src.topic_tracker        | topic_tracker.py:619 | TopicTracker: 0 خوشه فعال | 0 خوشه به‌روز شد
+2026-12-10T09:09:09Z | INFO     | main                     | main.py:187 | TopicTracker: 0 خوشه به‌روز شد
+2026-12-10T09:09:09Z | ERROR    | main                     | main.py:214 | Storage خطا: object of type 'int' has no len()
+Traceback (most recent call last):
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/main.py", line 201, in _run_pipeline
+    stats.articles_new       = len(new_items)
+                               ^^^^^^^^^^^^^^
+TypeError: object of type 'int' has no len()
+2026-12-10T09:09:09Z | ERROR    | main                     | main.py:236 | Sender خطا: cannot import name 'TELEGRAM_TOPIC_ID' from 'src.config' (/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/config.py)
+Traceback (most recent call last):
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/main.py", line 222, in _run_pipeline
+    from src.sender import send_many
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/sender.py", line 27, in <module>
+    from .config import (
+ImportError: cannot import name 'TELEGRAM_TOPIC_ID' from 'src.config' (/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/config.py)
+2026-12-10T09:09:09Z | WARNING  | main                     | main.py:269 | Alerts خطا: cannot access local variable 'by_feed' where it is not associated with a value
+Traceback (most recent call last):
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/main.py", line 254, in _run_pipeline
+    for feed_name, fmeta in by_feed.items():
+                            ^^^^^^^
+UnboundLocalError: cannot access local variable 'by_feed' where it is not associated with a value
+2026-12-10T09:09:09Z | INFO     | src.storage              | storage.py:452 | news.json با فرمت قدیمی (list) شناسایی شد — migrate می‌شود.
+2026-12-10T09:09:09Z | INFO     | src.storage              | storage.py:480 | news.json بارگذاری شد: 624 خبر | 0 رد شد.
+2026-12-10T09:09:09Z | DEBUG    | src.storage              | storage.py:206 | seen_uids.json وجود ندارد — از صفر شروع می‌شود.
+2026-12-10T09:09:09Z | INFO     | src.storage              | storage.py:1031 | prune_all: news=0 | seen_uids=0 پاک شد.
+2026-12-10T09:09:09Z | DEBUG    | main                     | main.py:276 | Prune: {'news': 0, 'seen_uids': 0}
+2026-12-10T09:09:09Z | DEBUG    | src.usage                | usage.py:779 | UsageTracker singleton ایجاد شد.
+2026-12-10T09:09:09Z | DEBUG    | src.usage                | usage.py:166 | usage.json وجود ندارد — از صفر شروع می‌شود.
+2026-12-10T09:09:09Z | DEBUG    | main                     | main.py:299 | UsageStats خطا: 'DailyBucket' object has no attribute 'get'
+2026-12-10T09:09:09Z | CRITICAL | main                     | main.py:347 | Pipeline crash: SUCCESS
+Traceback (most recent call last):
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/main.py", line 341, in main
+    stats = _run_pipeline(log)
+            ^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/main.py", line 302, in _run_pipeline
+    final_status = RunStatus.SUCCESS
+                   ^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/enum.py", line 786, in __getattr__
+    raise AttributeError(name) from None
+AttributeError: SUCCESS
+
+2026-12-10T09:09:09Z | INFO     | src.storage              | storage.py:836 | run_stats.json با فرمت قدیمی (list) شناسایی شد — migrate می‌شود.
+2026-12-10T09:09:09Z | DEBUG    | src.storage              | storage.py:851 | run_stats.json بارگذاری شد: 8 رکورد.
+2026-12-10T09:09:09Z | DEBUG    | src.storage              | storage.py:923 | run_stats.json ذخیره شد: 9 رکورد در /home/runner/work/iran-env-news-bot/iran-env-news-bot/data/run_stats.json
