@@ -1,213 +1,233 @@
+# src/storage.py
+# ECO Intelligence v5.1 — ذخیره‌سازی اخبار و آمار اجرا
+
+from __future__ import annotations
+
 import json
-import logging
-import hashlib
+import os
+from datetime import datetime, timezone
 from pathlib import Path
-from datetime import datetime
-from typing import List, Tuple, Dict, Any
+from typing import Dict, List, Optional, Tuple
 
-from src.config import DATA_DIR
+from src.config import (
+    MAX_NEWS_ITEMS,
+    NEWS_FILE,
+    RUN_STATS_FILE,
+    SEEN_UIDS_FILE,
+)
 from src.models import NewsItem, RunStats
+from src.utils import _utcnow
 
-logger = logging.getLogger("ECO-Intelligence")
+try:
+    from src.logging_setup import setup_pipeline_logger
+    log = setup_pipeline_logger()
+except Exception:
+    import logging
+    log = logging.getLogger(__name__)
 
 
-class NewsStorage:
-    """
-    مدیریت ذخیره و بازیابی اخبار، آمار اجرا و UID های دیده‌شده.
-    تمام داده‌ها به صورت JSON در پوشه data/ نگهداری می‌شوند.
-    """
+def _load_json(path: Path, default):
+    if not path.exists():
+        return default
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return default
 
-    def __init__(self):
-        self.data_dir = Path(DATA_DIR)
-        self.data_dir.mkdir(parents=True, exist_ok=True)
 
-        self.news_path         = self.data_dir / "news.json"
-        self.seen_uids_path    = self.data_dir / "seen_uids.json"
-        self.run_stats_path    = self.data_dir / "run_stats.json"
+def _save_json(path: Path, data) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = str(path) + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2, default=str)
+    os.replace(tmp, str(path))
 
-        # بارگذاری UID های قبلاً دیده‌شده در حافظه
-        self._seen_uids: set = self._load_seen_uids()
 
-    # ================================================================
-    # UID MANAGEMENT
-    # ================================================================
+def _item_to_dict(item: NewsItem) -> dict:
+    return {
+        "uid":           item.uid,
+        "title":         item.title,
+        "url":           item.url,
+        "source_name":   item.source_name,
+        "language":      item.language,
+        "published_at":  item.published_at.isoformat() if item.published_at else None,
+        "fetched_at":    item.fetched_at.isoformat()   if item.fetched_at   else None,
+        "summary":       item.summary,
+        "full_text":     item.full_text,
+        "keywords":      item.keywords,
+        "sentiment":     item.sentiment,
+        "priority":      item.priority,
+        "geo_scope":     item.geo_scope,
+        "topics":        item.topics,
+        "ai_analyzed":   item.ai_analyzed,
+        "sent_at":       item.sent_at.isoformat() if item.sent_at else None,
+        "keyword_score": item.keyword_score,
+    }
 
-    def _load_seen_uids(self) -> set:
-        """بارگذاری مجموعه UID های دیده‌شده از فایل."""
-        if self.seen_uids_path.exists():
+
+def _dict_to_item(d: dict) -> NewsItem:
+    def _dt(val) -> Optional[datetime]:
+        if not val:
+            return None
+        try:
+            dt = datetime.fromisoformat(val)
+            return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+        except Exception:
+            return None
+
+    return NewsItem(
+        uid=d.get("uid", ""),
+        title=d.get("title", ""),
+        url=d.get("url", ""),
+        source_name=d.get("source_name", ""),
+        language=d.get("language", "fa"),
+        published_at=_dt(d.get("published_at")),
+        fetched_at=_dt(d.get("fetched_at")),
+        summary=d.get("summary", ""),
+        full_text=d.get("full_text", ""),
+        keywords=d.get("keywords", []),
+        sentiment=d.get("sentiment", "neutral"),
+        priority=d.get("priority", "medium"),
+        geo_scope=d.get("geo_scope", "national"),
+        topics=d.get("topics", []),
+        ai_analyzed=d.get("ai_analyzed", False),
+        sent_at=_dt(d.get("sent_at")),
+        keyword_score=d.get("keyword_score", 0),
+    )
+
+
+class Storage:
+    """مدیریت مرکزی ذخیره‌سازی اخبار و آمار."""
+
+    def __init__(self) -> None:
+        Path(NEWS_FILE).parent.mkdir(parents=True, exist_ok=True)
+
+    def _load_seen(self) -> set[str]:
+        raw = _load_json(Path(SEEN_UIDS_FILE), {})
+        if isinstance(raw, list):
+            return set(raw)
+        return set(raw.get("uids", []))
+
+    def _save_seen(self, seen: set[str]) -> None:
+        _save_json(Path(SEEN_UIDS_FILE), {
+            "schema_version": "5.1",
+            "updated_at":     _utcnow().isoformat(),
+            "uids":           sorted(seen),
+        })
+
+    def load_news_items(self) -> List[NewsItem]:
+        raw = _load_json(Path(NEWS_FILE), {})
+        rows = raw if isinstance(raw, list) else raw.get("items", [])
+        items = []
+        for d in rows:
             try:
-                with open(self.seen_uids_path, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    if isinstance(data, list):
-                        return set(data)
-            except Exception as e:
-                logger.error(f"Error loading seen UIDs: {e}")
-        return set()
+                items.append(_dict_to_item(d))
+            except Exception:
+                pass
+        return items
 
-    def _save_seen_uids(self):
-        """ذخیره UID های دیده‌شده در فایل."""
-        try:
-            with open(self.seen_uids_path, "w", encoding="utf-8") as f:
-                json.dump(list(self._seen_uids), f, ensure_ascii=False)
-        except Exception as e:
-            logger.error(f"Error saving seen UIDs: {e}")
+    def save_news_items(self, items: List[NewsItem]) -> None:
+        trimmed = items[-MAX_NEWS_ITEMS:]
+        _save_json(Path(NEWS_FILE), {
+            "schema_version": "5.1",
+            "updated_at":     _utcnow().isoformat(),
+            "total":          len(trimmed),
+            "items":          [_item_to_dict(i) for i in trimmed],
+        })
 
-    @staticmethod
-    def _make_uid(item: NewsItem) -> str:
-        """
-        ساخت UID یکتا برای هر خبر.
-        اگر item.uid پر باشد از همان استفاده می‌شود،
-        وگرنه هش URL خبر به عنوان UID محاسبه می‌شود.
-        """
-        if item.uid:
-            return item.uid
-        return hashlib.md5(item.url.encode("utf-8")).hexdigest()
-
-    # ================================================================
-    # NEWS ITEMS
-    # ================================================================
-
-    def load_all_news(self) -> List[NewsItem]:
-        """بارگذاری تمام اخبار ذخیره‌شده از فایل JSON."""
-        if not self.news_path.exists():
-            return []
-        try:
-            with open(self.news_path, "r", encoding="utf-8") as f:
-                raw_list = json.load(f)
-            return [NewsItem(**item) for item in raw_list]
-        except Exception as e:
-            logger.error(f"Error loading news: {e}")
-            return []
-
-    def _save_all_news(self, items: List[NewsItem]):
-        """ذخیره لیست کامل اخبار در فایل JSON."""
-        try:
-            with open(self.news_path, "w", encoding="utf-8") as f:
-                json.dump(
-                    [vars(item) for item in items],
-                    f,
-                    ensure_ascii=False,
-                    indent=2,
-                    default=str
-                )
-        except Exception as e:
-            logger.error(f"Error saving news: {e}")
-
-    def add_news_items(
-        self, candidates: List[NewsItem]
-    ) -> Tuple[List[NewsItem], int]:
-        """
-        افزودن اخبار جدید به دیتابیس (حذف تکراری‌ها).
-
-        Returns:
-            (new_items, dupes_count)
-            new_items    : لیست NewsItem هایی که واقعاً جدید بودند
-            dupes_count  : تعداد مواردی که قبلاً دیده شده بودند
-        """
-        existing = self.load_all_news()
+    def add_news_items(self, candidates: List[NewsItem]) -> Tuple[List[NewsItem], int]:
+        seen     = self._load_seen()
+        existing = self.load_news_items()
         new_items: List[NewsItem] = []
         dupes = 0
 
         for item in candidates:
-            uid = self._make_uid(item)
-            item.uid = uid
-
-            if uid in self._seen_uids:
+            if item.uid in seen:
                 dupes += 1
-                continue
-
-            self._seen_uids.add(uid)
-            new_items.append(item)
+            else:
+                new_items.append(item)
+                seen.add(item.uid)
 
         if new_items:
-            all_items = existing + new_items
-            # نگه‌داشتن آخرین ۳۰۰۰ خبر برای جلوگیری از باد کردن فایل
-            if len(all_items) > 3000:
-                all_items = all_items[-3000:]
-            self._save_all_news(all_items)
-            self._save_seen_uids()
-            logger.info(f"Added {len(new_items)} new items. Dupes: {dupes}")
-        else:
-            logger.info(f"No new items. All {dupes} were duplicates.")
+            self.save_news_items(existing + new_items)
+            self._save_seen(seen)
 
         return new_items, dupes
 
-    def update_analyzed_items(self, analyzed_items: List[NewsItem]):
-        """
-        بروزرسانی اخبار تحلیل‌شده در دیتابیس.
-        فیلدهای AI (sentiment, priority, geo_scope, topics, ai_analyzed) بروز می‌شوند.
-        """
-        if not analyzed_items:
-            return
+    def get_recent_items(self, hours: int = 24, limit: int = 500) -> List[NewsItem]:
+        from datetime import timedelta
+        cutoff = _utcnow() - timedelta(hours=hours)
+        return [
+            i for i in self.load_news_items()
+            if i.fetched_at and i.fetched_at >= cutoff
+        ][-limit:]
 
-        all_news = self.load_all_news()
-        uid_map = {item.uid: item for item in analyzed_items}
+    def get_unsent_items(self, limit: int = 50) -> List[NewsItem]:
+        return [
+            i for i in self.load_news_items()
+            if i.ai_analyzed and not i.sent_at
+        ][-limit:]
 
-        updated = 0
-        for i, stored in enumerate(all_news):
-            if stored.uid in uid_map:
-                refreshed = uid_map[stored.uid]
-                all_news[i].sentiment    = refreshed.sentiment
-                all_news[i].priority     = refreshed.priority
-                all_news[i].geo_scope    = refreshed.geo_scope
-                all_news[i].topics       = refreshed.topics
-                all_news[i].summary      = refreshed.summary
-                all_news[i].ai_analyzed  = True
-                updated += 1
+    def mark_items_sent(self, uids: List[str]) -> None:
+        uid_set = set(uids)
+        now     = _utcnow()
+        items   = self.load_news_items()
+        changed = False
+        for item in items:
+            if item.uid in uid_set and not item.sent_at:
+                item.sent_at = now
+                changed = True
+        if changed:
+            self.save_news_items(items)
 
-        self._save_all_news(all_news)
-        logger.info(f"Updated {updated} analyzed items in storage.")
+    def mark_items_analyzed(self, analyzed: List[NewsItem]) -> None:
+        uid_map = {i.uid: i for i in analyzed}
+        items   = self.load_news_items()
+        changed = False
+        for idx, item in enumerate(items):
+            if item.uid in uid_map:
+                src = uid_map[item.uid]
+                item.summary     = src.summary     or item.summary
+                item.sentiment   = src.sentiment   or item.sentiment
+                item.priority    = src.priority    or item.priority
+                item.geo_scope   = src.geo_scope   or item.geo_scope
+                item.topics      = src.topics      or item.topics
+                item.keywords    = src.keywords    or item.keywords
+                item.ai_analyzed = src.ai_analyzed
+                items[idx] = item
+                changed = True
+        if changed:
+            self.save_news_items(items)
 
-    def mark_as_sent(self, uid: str):
-        """ثبت زمان ارسال یک خبر به تلگرام."""
-        all_news = self.load_all_news()
-        for item in all_news:
-            if item.uid == uid:
-                item.sent_at = datetime.utcnow().isoformat()
-                break
-        self._save_all_news(all_news)
+    def load_run_stats(self) -> List[dict]:
+        raw = _load_json(Path(RUN_STATS_FILE), {})
+        return [r for r in (raw if isinstance(raw, list) else raw.get("runs", [])) if isinstance(r, dict)]
 
-    # ================================================================
-    # RUN STATS
-    # ================================================================
+    def save_run_stats(self, stats: RunStats) -> None:
+        runs = self.load_run_stats()
+        status_val = stats.status.value if hasattr(stats.status, "value") else str(stats.status)
+        entry = {
+            "started_at":        stats.started_at.isoformat()  if stats.started_at  else None,
+            "finished_at":       stats.finished_at.isoformat() if stats.finished_at else None,
+            "duration_seconds":  round(stats.duration_seconds, 2),
+            "status":            status_val,
+            "note":              stats.note,
+            "feeds_attempted":   stats.feeds_attempted,
+            "feeds_successful":  stats.feeds_successful,
+            "articles_fetched":  stats.articles_fetched,
+            "articles_filtered": stats.articles_filtered,
+            "articles_new":      stats.articles_new,
+            "articles_dupes":    stats.articles_dupes,
+            "articles_analyzed": stats.articles_analyzed,
+            "articles_sent":     stats.articles_sent,
+        }
+        runs.append(entry)
+        _save_json(Path(RUN_STATS_FILE), {
+            "schema_version": "5.1",
+            "updated_at":     _utcnow().isoformat(),
+            "runs":           runs[-100:],
+        })
 
-    def save_run_stats(self, stats: RunStats):
-        """
-        افزودن آمار یک اجرا به تاریخچه.
-        فرمت ذخیره: {"runs": [...]}
-        """
-        history = self._load_run_stats_raw()
-        history.append(vars(stats))
 
-        # نگه‌داشتن آخرین ۵۰۰ اجرا
-        if len(history) > 500:
-            history = history[-500:]
-
-        try:
-            with open(self.run_stats_path, "w", encoding="utf-8") as f:
-                json.dump({"runs": history}, f, ensure_ascii=False, indent=2, default=str)
-        except Exception as e:
-            logger.error(f"Error saving run stats: {e}")
-
-    def _load_run_stats_raw(self) -> List[Dict[str, Any]]:
-        """
-        بارگذاری خام تاریخچه اجراها — هر دو فرمت قدیمی و جدید پشتیبانی می‌شوند.
-        فرمت قدیمی : [...]
-        فرمت جدید  : {"runs": [...]}
-        """
-        if not self.run_stats_path.exists():
-            return []
-        try:
-            with open(self.run_stats_path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            if isinstance(data, list):
-                return data
-            if isinstance(data, dict) and "runs" in data:
-                return data["runs"]
-        except Exception as e:
-            logger.error(f"Error loading run stats: {e}")
-        return []
-
-    def load_run_stats(self) -> List[Dict[str, Any]]:
-        """API عمومی برای دریافت تاریخچه اجراها."""
-        return self._load_run_stats_raw()
+NewsStorage = Storage  # پشتیبانی از نام مستعار ماژول
