@@ -1,520 +1,443 @@
+# src/collector.py
+# -*- coding: utf-8 -*-
 """
-collector.py — جمع‌آوری موازی RSS با AdaptiveFetcher
-نسخه: 4.2.0
+Collector (v5.1)
+----------------
+وظیفه: جمع‌آوری خبر از RSS/Atom و چند صفحه HTML سبک، نرمال‌سازی و تبدیل به RawArticle.
 
-تغییرات v4.2:
-- Session واحد با connection pooling برای کاهش overhead
-- BOM stripping کامل (UTF-8, UTF-16 LE/BE, UTF-32 LE/BE)
-- کاراکترهای کنترلی نامعتبر XML پاک می‌شوند
-- published_at واقعی از RSS (نه datetime.now)
-- استخراج تصویر: media:content → enclosure → og:image → img
-- Retry با چرخش User-Agent
-- جمع‌آوری موازی با ThreadPoolExecutor
+ویژگی‌های کلیدی:
+- اجرای ساعتی (pipeline اصلی) → باید سریع، پایدار و قابل اتکا باشد.
+- همزمانی با ThreadPoolExecutor برای چندین منبع RSS
+- timeout و هندل خطا برای جلوگیری از گیرکردن اجرا
+- استخراج تاریخ انتشار با parse_rss_date (timezone-aware → UTC)
+- تمیزکاری متن (sanitize_html / normalize_whitespace)
+- استخراج تصویر (media:content / enclosure / og:image در HTML)
+- احترام به geo_scope و province و weight_boost هر فید (FeedConfig)
+- خروجی این فایل: لیست RawArticle های خام برای مرحله filter/analyzer/storage
+
+نکته:
+- ما اینجا dedup نمی‌کنیم (UID در RawArticle از روی link ساخته می‌شود).
+- dedup اصلی در StorageManager + SeenUIDs انجام می‌شود.
 """
+
 from __future__ import annotations
 
-import hashlib
+import concurrent.futures as futures
 import logging
-import re
+import random
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError as FuturesTimeout
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Optional
+from dataclasses import asdict
+from typing import Iterable, Optional
+from urllib.parse import urljoin
 
 import feedparser
 import requests
-from bs4 import BeautifulSoup, MarkupResemblesLocatorWarning
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
-import urllib3
-import warnings
+from bs4 import BeautifulSoup
 
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
-warnings.filterwarnings("ignore", category=MarkupResemblesLocatorWarning)
-
-from src.config import (
-    RSS_FEEDS, USER_AGENTS,
-    COLLECTOR_MAX_WORKERS, COLLECTOR_TIMEOUT_SEC,
-    COLLECTOR_RETRY_COUNT, COLLECTOR_RETRY_DELAY,
-    FeedConfig,
+from .config import (
+    ALL_FEEDS,
+    COLLECTOR_TIMEOUT,
+    COLLECTOR_WORKERS,
+    USER_AGENT,
+)
+from .models import RawArticle
+from .utils import (
+    ensure_utc,
+    is_valid_url,
+    normalize_whitespace,
+    parse_rss_date,
+    sanitize_html,
+    utcnow,
 )
 
-log = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# مدل داده خبر خام
-# ══════════════════════════════════════════════════════════════════════════════
-@dataclass
-class RawArticle:
-    """
-    خبر خام از RSS — قبل از فیلتر و تبدیل.
-
-    uid: sha256(link)[:16] — محاسبه در __post_init__
-    published_at: زمان واقعی خبر از RSS (ISO 8601 با timezone)
-                  اگر RSS نداشت → datetime.now(utc)
-    """
-    title:        str
-    link:         str
-    source:       str
-    summary:      str                = ""
-    image_url:    Optional[str]      = None
-    dedicated:    bool               = True
-    tags:         list[str]          = field(default_factory=list)
-    published_at: str                = ""
-    uid:          str                = field(default="", init=False)
-
-    def __post_init__(self) -> None:
-        # uid از sha256 لینک — قبل از هر چیز
-        self.uid = hashlib.sha256(
-            self.link.strip().encode("utf-8")
-        ).hexdigest()[:16]
-
-        # اگر published_at نداده شد، زمان فعلی
-        if not self.published_at:
-            self.published_at = datetime.now(timezone.utc).isoformat()
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-# Session با connection pooling
-# ══════════════════════════════════════════════════════════════════════════════
-def _build_feed_session(ua: str) -> requests.Session:
-    """
-    Session با:
-    - Retry خودکار برای 429/500/502/503/504
-    - Connection pooling (10 connections)
-    - User-Agent از پارامتر
-    """
-    session = requests.Session()
-    retry = Retry(
-        total=COLLECTOR_RETRY_COUNT,
-        backoff_factor=COLLECTOR_RETRY_DELAY,
-        status_forcelist=[429, 500, 502, 503, 504],
-        allowed_methods=["GET", "HEAD"],
-        raise_on_status=False,
-    )
-    adapter = HTTPAdapter(
-        max_retries=retry,
-        pool_connections=10,
-        pool_maxsize=10,
-    )
-    session.mount("http://",  adapter)
-    session.mount("https://", adapter)
-    session.headers.update({
-        "User-Agent":      ua,
-        "Accept":          "application/rss+xml, application/xml, text/xml, */*",
-        "Accept-Language": "fa-IR,fa;q=0.9,en;q=0.8",
-        "Cache-Control":   "no-cache",
-    })
-    return session
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-# BOM Stripping و پاکسازی XML
-# ══════════════════════════════════════════════════════════════════════════════
-
-# تمام انواع BOM به ترتیب طول (طولانی‌تر اول تا overlap نشود)
-_BOM_MARKERS: list[bytes] = [
-    b'\x00\x00\xfe\xff',  # UTF-32 BE
-    b'\xff\xfe\x00\x00',  # UTF-32 LE
-    b'\xef\xbb\xbf',      # UTF-8
-    b'\xfe\xff',           # UTF-16 BE
-    b'\xff\xfe',           # UTF-16 LE
+# یک UA چرخشی سبک (همه رایگان؛ بدون وابستگی اضافی)
+_UA_POOL = [
+    USER_AGENT,
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
 ]
 
 
-def _strip_bom(content: bytes) -> bytes:
-    """تمام انواع BOM را از ابتدای محتوا حذف می‌کند."""
-    for bom in _BOM_MARKERS:
-        if content.startswith(bom):
-            log.debug(f"BOM یافت و حذف شد: {bom.hex()}")
-            return content[len(bom):]
-    return content
+def _pick_user_agent() -> str:
+    return random.choice(_UA_POOL)
 
 
-def _sanitize_xml(content: bytes) -> bytes:
+def _requests_get(url: str, timeout: int) -> requests.Response:
     """
-    کاراکترهای کنترلی نامعتبر که XML را خراب می‌کنند حذف می‌شوند.
-    مجاز: 0x09 (tab), 0x0A (LF), 0x0D (CR), 0x20+
-    XML 1.0 spec: #x9 | #xA | #xD | [#x20-#xD7FF] | ...
+    دانلودگر استاندارد با timeout.
+    ما verify را دستکاری نمی‌کنیم (امنیت).
     """
-    # حذف null bytes
-    content = content.replace(b'\x00', b'')
-    # حذف کاراکترهای کنترلی نامعتبر (به جز tab, newline, CR)
-    content = re.sub(rb'[\x01-\x08\x0b\x0c\x0e-\x1f\x7f]', b'', content)
-    return content
+    headers = {
+        "User-Agent": _pick_user_agent(),
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "fa,en;q=0.8",
+        "Connection": "close",
+    }
+    return requests.get(url, headers=headers, timeout=timeout, allow_redirects=True)
 
 
-def _prepare_content(raw_bytes: bytes) -> bytes:
-    """BOM strip + XML sanitize را یکجا اجرا می‌کند."""
-    return _sanitize_xml(_strip_bom(raw_bytes))
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-# استخراج زمان انتشار واقعی خبر
-# ══════════════════════════════════════════════════════════════════════════════
-def _parse_published(entry) -> str:
+def _extract_image_from_entry(entry: dict) -> str:
     """
-    زمان انتشار واقعی خبر را از entry استخراج می‌کند.
-
-    اولویت:
-    1. published_parsed (struct_time → datetime)
-    2. updated_parsed
-    3. created_parsed
-    4. رشته‌های published/updated (email date format)
-    5. dc:date
-
-    اگر هیچ‌کدام نبود → datetime.now(utc)
+    تلاش برای استخراج تصویر از آیتم RSS/Atom (media:content / enclosure / links).
     """
-    # ── struct_time (feedparser parse‌شده) ────────────────────────────────────
-    for attr in ("published_parsed", "updated_parsed", "created_parsed"):
-        parsed = getattr(entry, attr, None)
-        if parsed and len(parsed) >= 6:
+    # media_content (متداول در وردپرس و ...)
+    media = entry.get("media_content") or entry.get("media_thumbnail")
+    if isinstance(media, list) and media:
+        for m in media:
+            u = (m or {}).get("url")
+            if u and is_valid_url(u):
+                return u
+
+    # enclosures
+    enclosures = entry.get("enclosures") or []
+    if isinstance(enclosures, list) and enclosures:
+        for enc in enclosures:
+            u = (enc or {}).get("href") or (enc or {}).get("url")
+            if u and is_valid_url(u):
+                return u
+
+    # links with rel=enclosure
+    links = entry.get("links") or []
+    if isinstance(links, list) and links:
+        for ln in links:
+            rel = (ln or {}).get("rel", "")
+            u = (ln or {}).get("href")
+            if rel == "enclosure" and u and is_valid_url(u):
+                return u
+
+    # بعضی فیدها "image" یا "thumbnail" دارند
+    for key in ("image", "thumbnail"):
+        obj = entry.get(key)
+        if isinstance(obj, dict):
+            u = obj.get("href") or obj.get("url")
+            if u and is_valid_url(u):
+                return u
+        if isinstance(obj, str) and is_valid_url(obj):
+            return obj
+
+    return ""
+
+
+def _extract_summary_from_entry(entry: dict) -> str:
+    """
+    summary/description/content را تا حد ممکن تمیز می‌کنیم.
+    """
+    parts: list[str] = []
+
+    # بعضی فیدها summary دارند
+    for key in ("summary", "description"):
+        v = entry.get(key)
+        if isinstance(v, str) and v.strip():
+            parts.append(v)
+
+    # content معمولاً لیست دیکشنری است
+    content = entry.get("content")
+    if isinstance(content, list):
+        for c in content:
+            val = (c or {}).get("value")
+            if isinstance(val, str) and val.strip():
+                parts.append(val)
+
+    # پاکسازی HTML
+    text = "\n".join(parts).strip()
+    text = sanitize_html(text)
+    text = normalize_whitespace(text)
+    return text
+
+
+def _extract_published_dt(entry: dict) -> Optional[object]:
+    """
+    استخراج تاریخ انتشار از entry با fallback های رایج.
+    خروجی: datetime آگاه (UTC) یا None
+    """
+    # feedparser معمولا published / updated و ... می‌دهد
+    for k in ("published", "updated", "created"):
+        raw = entry.get(k)
+        if isinstance(raw, str) and raw.strip():
+            dt = parse_rss_date(raw)
+            if dt is not None:
+                return ensure_utc(dt)
+
+    # برخی مواقع ساختار time_struct دارد
+    for k in ("published_parsed", "updated_parsed", "created_parsed"):
+        st = entry.get(k)
+        if st:
             try:
-                dt = datetime(*parsed[:6], tzinfo=timezone.utc)
-                # sanity check: بین سال ۲۰۰۰ و ۲۱۰۰
-                if 2000 <= dt.year <= 2100:
-                    return dt.isoformat()
+                dt = ensure_utc(feedparser._parse_date(st))  # type: ignore[attr-defined]
+                return dt
             except Exception:
-                continue
-
-    # ── رشته‌های خام ─────────────────────────────────────────────────────────
-    for attr in ("published", "updated", "dc_date", "created"):
-        raw_str: str = getattr(entry, attr, "") or ""
-        if not raw_str.strip():
-            continue
-        try:
-            from email.utils import parsedate_to_datetime
-            dt = parsedate_to_datetime(raw_str)
-            if dt.tzinfo is None:
-                dt = dt.replace(tzinfo=timezone.utc)
-            if 2000 <= dt.year <= 2100:
-                return dt.isoformat()
-        except Exception:
-            pass
-        # تلاش با ISO format
-        try:
-            dt = datetime.fromisoformat(raw_str.replace("Z", "+00:00"))
-            if dt.tzinfo is None:
-                dt = dt.replace(tzinfo=timezone.utc)
-            if 2000 <= dt.year <= 2100:
-                return dt.isoformat()
-        except Exception:
-            pass
-
-    return datetime.now(timezone.utc).isoformat()
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-# استخراج تصویر
-# ══════════════════════════════════════════════════════════════════════════════
-_IMG_EXTS = frozenset({".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".svg"})
-
-
-def _is_image_url(url: str) -> bool:
-    """آیا URL احتمالاً یک تصویر است؟"""
-    if not url or not url.startswith(("http://", "https://")):
-        return False
-    path = url.lower().split("?")[0]
-    return any(path.endswith(ext) for ext in _IMG_EXTS)
-
-
-def _extract_image(entry, summary_html: str) -> Optional[str]:
-    """
-    تصویر را به ترتیب اولویت پیدا می‌کند:
-    1. media:content (با mime type تصویر)
-    2. media:thumbnail
-    3. enclosure (با type image/*)
-    4. og:image از HTML summary
-    5. اولین <img> با src معتبر
-    """
-    # ── 1. media:content ──────────────────────────────────────────────────────
-    for media in getattr(entry, "media_content", []):
-        if isinstance(media, dict):
-            url  = media.get("url", "")
-            mime = media.get("type", "image/")
-            if url and ("image" in mime or _is_image_url(url)):
-                return url
-
-    # ── 2. media:thumbnail ────────────────────────────────────────────────────
-    thumbnails = getattr(entry, "media_thumbnail", [])
-    if thumbnails and isinstance(thumbnails, list):
-        url = thumbnails[0].get("url", "")
-        if url and url.startswith("http"):
-            return url
-
-    # ── 3. enclosure ──────────────────────────────────────────────────────────
-    for enc in getattr(entry, "enclosures", []):
-        if isinstance(enc, dict):
-            url  = enc.get("href", enc.get("url", ""))
-            mime = enc.get("type", "image/")
-            if url and ("image" in mime or _is_image_url(url)):
-                return url
-
-    # ── 4+5. HTML summary ─────────────────────────────────────────────────────
-    if summary_html and "<" in summary_html:
-        try:
-            soup = BeautifulSoup(summary_html, "lxml")
-
-            # og:image
-            og = soup.find("meta", attrs={"property": "og:image"})
-            if og:
-                content = og.get("content", "")
-                if content and content.startswith("http"):
-                    return content
-
-            # اولین img با src معتبر
-            for img in soup.find_all("img", src=True):
-                src = img["src"]
-                if src.startswith("http"):
-                    return src
-        except Exception:
-            pass
-
-    # ── فیلدهای مستقیم feedparser ─────────────────────────────────────────────
-    for attr in ("image", "thumbnail"):
-        val = getattr(entry, attr, None)
-        if isinstance(val, dict):
-            url = val.get("href", val.get("url", ""))
-            if url and url.startswith("http"):
-                return url
-        elif isinstance(val, str) and val.startswith("http"):
-            return val
+                pass
 
     return None
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# پاکسازی متن HTML
-# ══════════════════════════════════════════════════════════════════════════════
-def _clean_text(raw: str) -> str:
+def _extract_link(entry: dict, feed_url: str) -> str:
     """
-    HTML را به متن خالص تبدیل می‌کند.
-    اگر HTML tag نداشت، فقط strip می‌کند.
+    لینک خبر: در صورت نسبی بودن به feed_url join می‌شود.
     """
-    if not raw:
+    link = entry.get("link") or ""
+    if not isinstance(link, str):
+        link = ""
+
+    link = link.strip()
+    if not link:
         return ""
-    # فقط اگر واقعاً HTML است (نه متن ساده با < و >)
-    if "<" in raw and ">" in raw:
+
+    # اگر نسبی بود
+    if link.startswith("/"):
         try:
-            soup = BeautifulSoup(raw, "lxml")
-            text = soup.get_text(separator=" ", strip=True)
-            # فاصله‌های اضافه را پاک کن
-            return re.sub(r'\s+', ' ', text).strip()
+            return urljoin(feed_url, link)
+        except Exception:
+            return link
+
+    return link
+
+
+def _parse_feed(feed_url: str, timeout: int) -> feedparser.FeedParserDict:
+    """
+    پارس RSS/Atom با feedparser.
+    - اگر محتوا فشرده/بدفرمت باشد feedparser معمولاً بهتر از پارس دستی عمل می‌کند.
+    - با این حال ما ابتدا bytes را با requests می‌گیریم تا کنترل timeout و UA داشته باشیم.
+    """
+    resp = _requests_get(feed_url, timeout=timeout)
+    resp.raise_for_status()
+    return feedparser.parse(resp.content)
+
+
+def _entry_to_raw(entry: dict, feed_cfg) -> Optional[RawArticle]:
+    """
+    تبدیل یک entry از feedparser به RawArticle.
+    """
+    link = _extract_link(entry, feed_cfg.url)
+    if not link or not is_valid_url(link):
+        return None
+
+    title = entry.get("title") or ""
+    if not isinstance(title, str):
+        title = ""
+    title = normalize_whitespace(sanitize_html(title))
+
+    summary = _extract_summary_from_entry(entry)
+
+    published_dt = _extract_published_dt(entry)
+    if published_dt is None:
+        # اگر تاریخ نبود، الان را می‌گذاریم تا pipeline نخوابد
+        published_dt = utcnow()
+
+    image_url = _extract_image_from_entry(entry)
+
+    return RawArticle(
+        link=link,
+        title=title,
+        source_name=feed_cfg.name,
+        source_url=feed_cfg.url,
+        summary=summary,
+        published_dt=published_dt,
+        image_url=image_url,
+        language=feed_cfg.language,
+        feed_dedicated=bool(feed_cfg.dedicated),
+        feed_weight_boost=float(feed_cfg.weight_boost),
+        feed_geo_scope=str(feed_cfg.geo_scope),
+        feed_province=str(feed_cfg.province or ""),
+    )
+
+
+def _collect_one_feed(feed_cfg, timeout: int) -> tuple[str, list[RawArticle], Optional[str], float]:
+    """
+    خروجی: (feed_name, articles, error_message, duration_seconds)
+    """
+    t0 = time.time()
+    try:
+        parsed = _parse_feed(feed_cfg.url, timeout=timeout)
+
+        # اگر feedparser خطای parse جدی بدهد
+        bozo = bool(getattr(parsed, "bozo", False))
+        if bozo:
+            exc = getattr(parsed, "bozo_exception", None)
+            logger.warning(
+                "Feed bozo (malformed) but continuing: %s | %s",
+                feed_cfg.url,
+                str(exc)[:300],
+            )
+
+        entries = list(getattr(parsed, "entries", []) or [])
+        out: list[RawArticle] = []
+        for e in entries:
+            try:
+                raw = _entry_to_raw(e, feed_cfg)
+                if raw:
+                    out.append(raw)
+            except Exception as ex:
+                logger.debug("Entry parse failed: %s | %s", feed_cfg.url, ex, exc_info=True)
+
+        dt = time.time() - t0
+        return feed_cfg.name, out, None, dt
+
+    except Exception as ex:
+        dt = time.time() - t0
+        return feed_cfg.name, [], f"{type(ex).__name__}: {ex}", dt
+
+
+def _extract_og_image_from_html(html: str, base_url: str) -> str:
+    """
+    استخراج og:image به عنوان fallback زمانی که feed تصویر ندهد.
+    """
+    try:
+        soup = BeautifulSoup(html, "lxml")
+    except Exception:
+        soup = BeautifulSoup(html, "html.parser")
+
+    tag = soup.find("meta", attrs={"property": "og:image"}) or soup.find("meta", attrs={"name": "og:image"})
+    if not tag:
+        tag = soup.find("meta", attrs={"property": "twitter:image"}) or soup.find(
+            "meta", attrs={"name": "twitter:image"}
+        )
+    if not tag:
+        return ""
+
+    content = tag.get("content")
+    if not content:
+        return ""
+
+    content = str(content).strip()
+    if not content:
+        return ""
+
+    if content.startswith("/"):
+        try:
+            content = urljoin(base_url, content)
         except Exception:
             pass
-    return raw.strip()
+
+    return content if is_valid_url(content) else ""
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# دریافت یک فید (با چندین استراتژی)
-# ══════════════════════════════════════════════════════════════════════════════
-def _fetch_feed(feed_cfg: FeedConfig, ua_index: int) -> list[RawArticle]:
+def _enrich_missing_images(raw_items: list[RawArticle], timeout: int, max_fetch: int = 10) -> int:
     """
-    یک RSS feed را دریافت، parse و به لیست RawArticle تبدیل می‌کند.
-
-    استراتژی چندمرحله‌ای:
-    1. requests با UA[ua_index] + BOM cleanup + feedparser
-    2. feedparser مستقیم با UA[ua_index+1]
-    3. requests با UA[ua_index+2] (آخرین شانس)
-
-    در هر مرحله:
-    - اگر bozo ولی entry وجود داشت → قبول (بعضی فیدها همیشه bozo هستند)
-    - اگر bozo و بدون entry → مرحله بعد
+    برای تعداد محدودی از خبرها که image ندارند، صفحه را واکشی می‌کنیم تا og:image را استخراج کنیم.
+    برای جلوگیری از کند شدن اجرای ساعتی، سقف داریم.
+    خروجی: تعداد آیتم‌هایی که تصویرشان تکمیل شد.
     """
-    name = feed_cfg.name
-    url  = feed_cfg.url
-    n_ua = len(USER_AGENTS)
+    candidates = [r for r in raw_items if (not r.image_url) and is_valid_url(r.link)]
+    if not candidates:
+        return 0
 
-    parsed_feed = None
+    candidates = candidates[: max_fetch if max_fetch > 0 else 0]
+    fixed = 0
 
-    # ── استراتژی ۱: requests + cleanup ───────────────────────────────────────
-    for attempt in range(COLLECTOR_RETRY_COUNT):
-        ua = USER_AGENTS[(ua_index + attempt) % n_ua]
-        session = _build_feed_session(ua)
+    for r in candidates:
         try:
-            resp = session.get(url, timeout=COLLECTOR_TIMEOUT_SEC, verify=False)
-            resp.raise_for_status()
-
-            content  = _prepare_content(resp.content)
-            feed     = feedparser.parse(content)
-
-            if feed.entries:
-                parsed_feed = feed
-                log.info(
-                    f"✅ [{name}] {len(feed.entries)} خبر"
-                    f"{' (bozo)' if feed.bozo else ''}"
-                    f" — requests attempt {attempt+1}"
-                )
-                break
-            elif feed.bozo:
-                log.debug(f"[{name}] bozo بدون entry (attempt {attempt+1}): "
-                          f"{feed.bozo_exception}")
-                time.sleep(COLLECTOR_RETRY_DELAY)
-
-        except requests.HTTPError as e:
-            log.warning(f"[{name}] HTTP {e.response.status_code} (attempt {attempt+1})")
-            if e.response.status_code in (403, 404):
-                break   # این‌ها با retry حل نمی‌شوند
-            time.sleep(COLLECTOR_RETRY_DELAY)
-        except requests.RequestException as e:
-            log.debug(f"[{name}] requests خطا (attempt {attempt+1}): {e}")
-            time.sleep(COLLECTOR_RETRY_DELAY)
-        finally:
-            session.close()
-
-        if parsed_feed:
-            break
-
-    # ── استراتژی ۲: feedparser مستقیم ────────────────────────────────────────
-    if not parsed_feed:
-        for i in range(2):
-            ua = USER_AGENTS[(ua_index + i + 1) % n_ua]
-            try:
-                feed = feedparser.parse(url, agent=ua)
-                if feed.entries:
-                    parsed_feed = feed
-                    log.info(f"✅ [{name}] {len(feed.entries)} خبر — feedparser مستقیم")
-                    break
-            except Exception as e:
-                log.debug(f"[{name}] feedparser مستقیم (try {i+1}): {e}")
-
-    # ── شکست کامل ─────────────────────────────────────────────────────────────
-    if not parsed_feed or not parsed_feed.entries:
-        if feed_cfg.skip_on_error:
-            log.warning(f"⚠️  [{name}] رد شد (skip_on_error=True)")
-        else:
-            log.error(f"❌ [{name}] تمام استراتژی‌ها ناموفق: {url}")
-        return []
-
-    # ── تبدیل entry به RawArticle ────────────────────────────────────────────
-    articles: list[RawArticle] = []
-
-    for entry in parsed_feed.entries:
-        try:
-            # ── عنوان ──────────────────────────────────────────────────────────
-            title = _clean_text(getattr(entry, "title", "")).strip()
-            if not title or len(title) < 5:
+            resp = _requests_get(r.link, timeout=timeout)
+            if resp.status_code >= 400:
                 continue
-
-            # ── لینک ───────────────────────────────────────────────────────────
-            link = getattr(entry, "link", "").strip()
-            if not link or not link.startswith(("http://", "https://")):
-                continue
-
-            # ── خلاصه ──────────────────────────────────────────────────────────
-            summary_raw = ""
-            # اولویت: summary → description → content[0]
-            if hasattr(entry, "summary") and entry.summary:
-                summary_raw = entry.summary
-            elif hasattr(entry, "description") and entry.description:
-                summary_raw = entry.description
-            elif hasattr(entry, "content") and entry.content:
-                summary_raw = entry.content[0].get("value", "")
-
-            summary = _clean_text(summary_raw)[:600]
-
-            # ── تصویر ──────────────────────────────────────────────────────────
-            image_url = _extract_image(entry, summary_raw)
-
-            # ── زمان واقعی ─────────────────────────────────────────────────────
-            published_at = _parse_published(entry)
-
-            # ── تگ‌ها ───────────────────────────────────────────────────────────
-            tags = [
-                t.get("term", "").strip()
-                for t in getattr(entry, "tags", [])
-                if t.get("term", "").strip()
-            ]
-
-            articles.append(RawArticle(
-                title=title,
-                link=link,
-                source=name,
-                summary=summary,
-                image_url=image_url,
-                dedicated=feed_cfg.dedicated,
-                tags=tags,
-                published_at=published_at,
-            ))
-
-        except Exception as e:
-            log.debug(f"[{name}] خطا در parse entry: {e}")
+            img = _extract_og_image_from_html(resp.text, r.link)
+            if img:
+                r.image_url = img  # RawArticle dataclass است و فیلدها mutable هستند
+                fixed += 1
+        except Exception:
             continue
 
-    log.debug(f"[{name}] {len(articles)} خبر استخراج شد")
-    return articles
+    return fixed
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# جمع‌آوری موازی (تابع اصلی)
-# ══════════════════════════════════════════════════════════════════════════════
-def collect_all(feeds: Optional[list[FeedConfig]] = None) -> list[RawArticle]:
+def collect_all_feeds(
+    timeout: int = COLLECTOR_TIMEOUT,
+    workers: int = COLLECTOR_WORKERS,
+    enrich_images: bool = True,
+    enrich_max_fetch: int = 10,
+) -> tuple[list[RawArticle], dict]:
     """
-    همه فیدها را موازی جمع‌آوری می‌کند.
+    جمع‌آوری همه منابع تعریف‌شده در config.ALL_FEEDS
 
-    Args:
-        feeds: لیست فیدها؛ اگر None → RSS_FEEDS از config
-
-    Returns:
-        لیست RawArticle منحصربه‌فرد (بر اساس link)
+    خروجی:
+      - articles: لیست RawArticle
+      - meta: دیکشنری آمار (برای RunStats و healthcheck)
     """
-    if feeds is None:
-        feeds = RSS_FEEDS
+    started = utcnow()
+    feed_total = len(ALL_FEEDS)
 
-    all_articles:  list[RawArticle] = []
-    seen_links:    set[str]          = set()
-    feed_stats:    dict[str, int]    = {}
+    meta = {
+        "started_utc": started.isoformat(),
+        "feeds_total": feed_total,
+        "feeds_ok": 0,
+        "feeds_failed": 0,
+        "failed": [],  # list[dict]
+        "durations": {},  # name -> seconds
+        "articles_total": 0,
+        "image_enriched": 0,
+    }
 
-    log.info(
-        f"🚀 شروع جمع‌آوری موازی — "
-        f"{len(feeds)} فید | {COLLECTOR_MAX_WORKERS} thread"
+    all_items: list[RawArticle] = []
+
+    # ThreadPool برای I/O bound مناسب است
+    with futures.ThreadPoolExecutor(max_workers=max(1, int(workers))) as ex:
+        futs = [ex.submit(_collect_one_feed, fc, timeout) for fc in ALL_FEEDS]
+
+        for f in futures.as_completed(futs):
+            name, items, err, dt = f.result()
+            meta["durations"][name] = round(float(dt), 3)
+
+            if err:
+                meta["feeds_failed"] += 1
+                meta["failed"].append({"name": name, "error": err})
+                logger.warning("Feed failed: %s | %s", name, err)
+                continue
+
+            meta["feeds_ok"] += 1
+            all_items.extend(items)
+
+    meta["articles_total"] = len(all_items)
+
+    # enrichment اختیاری برای تصویر (og:image)
+    if enrich_images and all_items:
+        try:
+            fixed = _enrich_missing_images(all_items, timeout=timeout, max_fetch=enrich_max_fetch)
+            meta["image_enriched"] = int(fixed)
+        except Exception as ex:
+            logger.debug("Image enrichment failed: %s", ex, exc_info=True)
+
+    finished = utcnow()
+    meta["finished_utc"] = finished.isoformat()
+    meta["duration_seconds"] = round((finished - started).total_seconds(), 2)
+
+    # لاگ خلاصه
+    logger.info(
+        "Collector done | feeds=%s ok=%s failed=%s | articles=%s | image_enriched=%s | duration=%.2fs",
+        meta["feeds_total"],
+        meta["feeds_ok"],
+        meta["feeds_failed"],
+        meta["articles_total"],
+        meta["image_enriched"],
+        meta["duration_seconds"],
     )
-    t0 = time.monotonic()
 
-    with ThreadPoolExecutor(
-        max_workers=COLLECTOR_MAX_WORKERS,
-        thread_name_prefix="collector",
-    ) as executor:
-        # submit با چرخش UA index
-        future_map = {
-            executor.submit(_fetch_feed, feed_cfg, i): feed_cfg
-            for i, feed_cfg in enumerate(feeds)
-        }
+    return all_items, meta
 
-        for future in as_completed(future_map, timeout=120):
-            feed_cfg = future_map[future]
-            try:
-                articles = future.result(timeout=5)
-                new_count = 0
 
-                for art in articles:
-                    if art.link not in seen_links:
-                        seen_links.add(art.link)
-                        all_articles.append(art)
-                        new_count += 1
-
-                feed_stats[feed_cfg.name] = new_count
-
-            except FuturesTimeout:
-                log.warning(f"⏰ [{feed_cfg.name}] timeout در future.result()")
-            except Exception as e:
-                log.error(f"❌ [{feed_cfg.name}] خطای کلی: {e}")
-                feed_stats[feed_cfg.name] = 0
-
-    elapsed = time.monotonic() - t0
-
-    # ── گزارش خلاصه ───────────────────────────────────────────────────────────
-    log.info(
-        f"✅ جمع‌آوری تمام — "
-        f"{len(all_articles)} خبر منحصربه‌فرد | "
-        f"{elapsed:.1f}s"
-    )
-
-    # خلاصه هر فید
-    for feed_name, count in sorted(feed_stats.items(), key=lambda x: -x[1]):
-        icon = "✅" if count > 0 else "⚠️ "
-        log.debug(f"   {icon} {feed_name}: {count} خبر")
-
-    return all_articles
+def collector_debug_dump(articles: Iterable[RawArticle], limit: int = 5) -> list[dict]:
+    """
+    برای debug/healthcheck: نمونه‌ای از خروجی Collector را قابل مشاهده می‌کند
+    (بدون اینکه full text یا داده حساس تولید شود).
+    """
+    out: list[dict] = []
+    for i, a in enumerate(articles):
+        if i >= limit:
+            break
+        out.append(
+            {
+                "uid": a.uid,
+                "title": a.title[:160],
+                "source": a.source_name,
+                "published_utc": getattr(a.published_dt, "isoformat", lambda: "")(),
+                "link": a.link,
+                "has_summary": bool(a.summary),
+                "has_image": bool(a.image_url),
+                "feed_geo_scope": a.feed_geo_scope,
+                "feed_province": a.feed_province,
+                "weight_boost": a.feed_weight_boost,
+            }
+        )
+    return out
