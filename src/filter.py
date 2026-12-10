@@ -1,310 +1,420 @@
+# src/filter.py
+# -*- coding: utf-8 -*-
 """
-filter.py — فیلتر ۴ لایه‌ای اخبار محیط‌زیست
-نسخه: 4.2.0
+Filter (v5.1)
+-------------
+وظیفه: تبدیل RawArticle → FilterResult و تصمیم‌گیری برای ورود به چرخه تحلیل/ارسال.
 
-تغییرات v4.2:
-- word boundary فارسی برای کلمات ≤ ۴ کاراکتر
-  (جلوگیری از «دام» در «اقدامات»)
-- Regex pattern cache برای کارایی
-- Blacklist با word boundary (نه substring ساده)
-- دسته‌بندی بر اساس وزن کلمات کلیدی دسته
-- آمار کامل فیلتر در هر ران
-- API منسجم: filter_articles() → list[(article, FilterResult)]
+این فایل:
+- امتیازدهی بر اساس کلمات کلیدی (config.KEYWORDS)
+- تشخیص category از CATEGORY_MAP (config.CATEGORY_MAP)
+- تشخیص critical (بر اساس Keyword.critical یا دسته‌های critical)
+- تشخیص related_to_org (بر اساس Keyword.related_to_org و ORG_RELATED_KEYWORDS)
+- اعمال blacklist (config.BLACKLIST)
+- اعمال تقویت امتیاز برای منابع dedicated و weight_boost فید + boost سازمان
+- خروجی: FilterResult برای هر مقاله خام
+
+نکات طراحی:
+- فیلتر باید deterministic و سریع باشد (اجرا ساعتی).
+- تحلیل sentiment/priority/خلاصه مدیریتی در analyzer/report_builder انجام می‌شود.
 """
+
 from __future__ import annotations
 
 import logging
 import re
-from dataclasses import dataclass, field
-from typing import Optional
+from dataclasses import dataclass
+from typing import Iterable, List, Tuple, Dict
 
-from src.config import (
-    KEYWORDS, BLACKLIST, CATEGORIES, CATEGORY_MAP,
-    SCORE_THRESHOLD_DEDICATED, SCORE_THRESHOLD_GENERAL,
-    CRITICAL_SCORE_THRESHOLD,
+from .config import (
+    BLACKLIST,
+    CATEGORY_MAP,
+    DEFAULT_CATEGORY,
+    FILTER_ORG_BOOST,
+    KEYWORDS,
 )
+from .models import FilterResult, RawArticle
+from .utils import normalize_whitespace, sanitize_html, truncate
 
 log = logging.getLogger(__name__)
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# مدل نتیجه فیلتر
-# ══════════════════════════════════════════════════════════════════════════════
-@dataclass
-class FilterResult:
-    """نتیجه فیلتر یک خبر."""
-    passed:           bool
-    score:            int
-    category:         str
-    critical:         bool
-    reject_reason:    Optional[str]    = None
-    matched_keywords: list[str]        = field(default_factory=list)
+# -------------------------
+# Normalization / Tokenizing
+# -------------------------
+
+_PERSIAN_ARABIC_NORMALIZE = [
+    ("ي", "ی"),
+    ("ك", "ک"),
+    ("ۀ", "ه"),
+    ("ة", "ه"),
+    ("ؤ", "و"),
+    ("إ", "ا"),
+    ("أ", "ا"),
+    ("ٱ", "ا"),
+]
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# Word Boundary فارسی
-# ══════════════════════════════════════════════════════════════════════════════
-"""
-چالش: زبان فارسی کاراکتر جداکننده کلمه (word boundary) ندارد.
-\b در Python regex برای یونیکد کار نمی‌کند.
-
-راه‌حل:
-- کلمات ≤ ۴ کاراکتر: بررسی مرز با lookaround
-  مرزها: فاصله، نیم‌فاصله (U+200C)، علائم نگارشی فارسی/لاتین، ابتدا/انتهای رشته
-- کلمات > ۴ کاراکتر: substring ساده (کافی است)
-  مثال: «محیط‌زیست» در متن هر کجا باشد مرتبط است
-
-مثال‌های مهم:
-  «آب» (۲ کاراکتر) در «آبخوان» → نباید match کند
-  «آب» در «آب زیرزمینی» → باید match کند
-  «دام» (۳ کاراکتر) در «اقدامات» → نباید match کند
-  «دام» در «دام‌های غیرمجاز» → باید match کند
-"""
-
-# کاراکترهای مرزی (جداکننده‌ها)
-_SEPARATORS = (
-    r'\s'          # فاصله، tab، newline
-    r'|\u200c'     # نیم‌فاصله فارسی (ZWNJ)
-    r'|\u200b'     # Zero-width space
-    r'|[،؛؟!«»\(\)\[\]\{\}\.\,\:\;\-\_\/\\]'  # علائم نگارشی
-)
-
-# Pattern: (ابتدای رشته | separator) + keyword + (انتهای رشته | separator)
-_BOUNDARY_TMPL = r'(?:(?:^|(?<=[{seps}])){kw}(?=$|[{seps}]))'
-
-# جایگزین ساده‌تر که در Python regex کار می‌کند
-def _make_boundary_pattern(keyword: str) -> re.Pattern:
+def normalize_fa(text: str) -> str:
     """
-    Pattern با مرز برای کلمات کوتاه (≤ ۴ کاراکتر).
-
-    استفاده از lookahead/lookbehind با کلاس کاراکتری.
+    یک نرمال‌سازی سبک برای فارسی/عربی که:
+    - نویسه‌های عربی/فارسی را یکدست می‌کند
+    - نیم‌فاصله/فاصله‌ها را مرتب می‌کند
+    - حروف را lower می‌کند (برای انگلیسی)
     """
-    esc = re.escape(keyword)
-    # مرز: قبل از keyword نباید حرف/عدد فارسی/عربی/لاتین باشد
-    # بعد از keyword هم نباید حرف/عدد باشد
-    pattern = (
-        r'(?<![^\W\s])'    # lookbehind: قبل از keyword جدا شده
-        + esc +
-        r'(?![^\W\s])'     # lookahead: بعد از keyword جدا شده
-    )
-    # روش مطمئن‌تر برای یونیکد فارسی:
-    fa_chars = r'[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFFa-zA-Z0-9]'
-    pattern = (
-        r'(?<!' + fa_chars[1:-1] + r')' +   # قبل: نباید حرف باشد
-        esc +
-        r'(?!' + fa_chars[1:-1] + r')'      # بعد: نباید حرف باشد
-    )
-    return re.compile(pattern, re.UNICODE | re.MULTILINE)
+    if not text:
+        return ""
+    t = sanitize_html(text)
+    t = normalize_whitespace(t)
+    for a, b in _PERSIAN_ARABIC_NORMALIZE:
+        t = t.replace(a, b)
+    # lower برای انگلیسی/لاتین
+    t = t.lower()
+    return t
 
 
-# Cache برای patterns (محاسبه یک‌بار، استفاده چندباره)
-_pattern_cache: dict[str, re.Pattern] = {}
-
-
-def _get_pattern(keyword: str) -> re.Pattern:
-    if keyword not in _pattern_cache:
-        _pattern_cache[keyword] = _make_boundary_pattern(keyword)
-    return _pattern_cache[keyword]
-
-
-def _keyword_matches(keyword: str, text: str) -> bool:
+def build_search_text(article: RawArticle) -> str:
     """
-    بررسی وجود کلمه کلیدی در متن.
-
-    - ≤ ۴ کاراکتر: بررسی مرز (جلوگیری از false positive)
-    - > ۴ کاراکتر: substring ساده (سریع‌تر، کافی است)
+    متن مبنا برای جست‌وجو/امتیازدهی.
     """
-    if len(keyword) <= 4:
-        return bool(_get_pattern(keyword).search(text))
-    return keyword in text
+    parts = [
+        article.title or "",
+        article.summary or "",
+        article.source_name or "",
+    ]
+    return normalize_fa(" \n ".join(parts))
 
 
-def _blacklist_matches(keyword: str, text: str) -> bool:
-    """
-    بررسی کلمات بلک‌لیست.
-    همیشه با word boundary بررسی می‌کند (حتی کلمات بلند).
-    """
-    if len(keyword) <= 4:
-        return bool(_get_pattern(keyword).search(text))
-    # برای بلک‌لیست: کل عبارت را با مرز بررسی کن
-    if keyword not in _pattern_cache:
-        _pattern_cache[keyword] = _make_boundary_pattern(keyword)
-    return bool(_pattern_cache[keyword].search(text))
+# -------------------------
+# Keyword compilation
+# -------------------------
+
+@dataclass(frozen=True)
+class _CompiledKeyword:
+    word: str
+    weight: float
+    critical: bool
+    related_to_org: bool
+    pattern: re.Pattern
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# دسته‌بندی
-# ══════════════════════════════════════════════════════════════════════════════
-def _categorize(text: str) -> str:
-    """
-    بهترین دسته‌بندی را بر اساس وزن کلمات کلیدی آن دسته تعیین می‌کند.
+def _compile_keywords() -> List[_CompiledKeyword]:
+    compiled: List[_CompiledKeyword] = []
+    for kw in KEYWORDS:
+        w = (kw.word or "").strip()
+        if not w:
+            continue
 
-    برای هر دسته: مجموع وزن کلمات کلیدی دسته که در متن هستند.
-    دسته‌ای که بیشترین مجموع وزن را داشت → انتخاب می‌شود.
-    اگر هیچ‌کدام → 'policy' (پیش‌فرض)
-    """
-    best_cat   = "policy"
-    best_score = 0
+        # کلمات فارسی معمولاً فاصله دارند؛ به شکل substring هم جواب می‌دهد،
+        # اما با regex مرزی، false-positive کمتر می‌شود.
+        # اگر کلمه شامل فاصله/کاراکترهای غیر word باشد، مرز را سخت نمی‌گیریم.
+        safe = re.escape(normalize_fa(w))
+        if re.search(r"\s", w):
+            pat = re.compile(safe)
+        else:
+            # مرز تقریبی: برای فارسی \b همیشه دقیق نیست، ولی کمک می‌کند
+            pat = re.compile(rf"(?<!\w){safe}(?!\w)")
 
-    for cat_cfg in CATEGORIES:
-        cat_score = 0
-        for kw in cat_cfg.keywords:
-            if _keyword_matches(kw, text):
-                # وزن از جدول اصلی (اگر وجود داشت)؛ وگرنه ۱
-                cat_score += KEYWORDS.get(kw, 1)
-        if cat_score > best_score:
-            best_score = cat_score
-            best_cat   = cat_cfg.key
-
-    return best_cat
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-# فیلتر یک خبر
-# ══════════════════════════════════════════════════════════════════════════════
-def filter_article(
-    title:         str,
-    summary:       str,
-    source:        str,
-    dedicated:     bool,
-    uid:           str,
-    existing_uids: set[str],
-) -> FilterResult:
-    """
-    فیلتر ۴ لایه‌ای یک خبر.
-
-    لایه ۱: اعتبارسنجی فیلدها
-    لایه ۲: تکراری بودن (uid در existing_uids)
-    لایه ۳: بلک‌لیست (رد فوری)
-    لایه ۴: امتیازدهی وزن‌دار + آستانه + دسته‌بندی
-    """
-    # ── لایه ۱: اعتبارسنجی ────────────────────────────────────────────────────
-    title   = (title   or "").strip()
-    summary = (summary or "").strip()
-
-    if not title or len(title) < 5:
-        return FilterResult(False, 0, "unknown", False, "عنوان ناقص")
-
-    full_text = f"{title} {summary}".strip()
-
-    # ── لایه ۲: تکراری ────────────────────────────────────────────────────────
-    if uid in existing_uids:
-        return FilterResult(False, 0, "duplicate", False, "تکراری")
-
-    # ── لایه ۳: بلک‌لیست ──────────────────────────────────────────────────────
-    for bad_word in BLACKLIST:
-        if _blacklist_matches(bad_word, full_text):
-            return FilterResult(
-                False, 0, "blacklisted", False,
-                f"بلک‌لیست: {bad_word}",
+        compiled.append(
+            _CompiledKeyword(
+                word=w,
+                weight=float(getattr(kw, "weight", 1.0) or 1.0),
+                critical=bool(getattr(kw, "critical", False)),
+                related_to_org=bool(getattr(kw, "related_to_org", False)),
+                pattern=pat,
             )
+        )
+    return compiled
 
-    # ── لایه ۴: امتیازدهی ─────────────────────────────────────────────────────
-    score:   int        = 0
-    matched: list[str]  = []
 
-    for keyword, weight in KEYWORDS.items():
-        if _keyword_matches(keyword, full_text):
-            score   += weight
-            matched.append(keyword)
+_COMPILED_KEYWORDS: List[_CompiledKeyword] = _compile_keywords()
 
-    # بافر ۳۰٪ برای منابع اختصاصی
-    if dedicated:
-        score = int(score * 1.3)
 
-    # آستانه قبولی
-    threshold = (
-        SCORE_THRESHOLD_DEDICATED if dedicated
-        else SCORE_THRESHOLD_GENERAL
-    )
-    if score < threshold:
+def _compile_blacklist() -> List[re.Pattern]:
+    pats: List[re.Pattern] = []
+    for b in BLACKLIST:
+        b = (b or "").strip()
+        if not b:
+            continue
+        pats.append(re.compile(re.escape(normalize_fa(b))))
+    return pats
+
+
+_BLACKLIST_PATTERNS = _compile_blacklist()
+
+
+# -------------------------
+# Category scoring
+# -------------------------
+
+@dataclass(frozen=True)
+class _CompiledCategory:
+    key: str
+    critical: bool
+    keywords: List[re.Pattern]
+
+
+def _compile_categories() -> Dict[str, _CompiledCategory]:
+    out: Dict[str, _CompiledCategory] = {}
+    for key, cfg in CATEGORY_MAP.items():
+        kws = []
+        for w in (cfg.keywords or []):
+            w = (w or "").strip()
+            if not w:
+                continue
+            kws.append(re.compile(re.escape(normalize_fa(w))))
+        out[key] = _CompiledCategory(key=key, critical=bool(cfg.critical), keywords=kws)
+    return out
+
+
+_COMPILED_CATEGORIES: Dict[str, _CompiledCategory] = _compile_categories()
+
+
+def _match_category(text: str) -> Tuple[str, float]:
+    """
+    تشخیص دسته با امتیاز ساده: تعداد keyword های category که match می‌شوند.
+    خروجی: (category_key, score_boost)
+    """
+    best_key = DEFAULT_CATEGORY
+    best_score = 0.0
+
+    for key, cat in _COMPILED_CATEGORIES.items():
+        if not cat.keywords:
+            continue
+        hits = 0
+        for p in cat.keywords:
+            if p.search(text):
+                hits += 1
+        if hits <= 0:
+            continue
+
+        score = float(hits)
+        # دسته critical یک boost کوچک می‌گیرد تا جلوتر بیاید
+        if cat.critical:
+            score += 0.5
+
+        if score > best_score:
+            best_score = score
+            best_key = key
+
+    return best_key, best_score
+
+
+# -------------------------
+# Scoring
+# -------------------------
+
+def _keyword_hits(text: str) -> Tuple[float, List[str], bool, bool]:
+    """
+    خروجی:
+      (score, matched_words, is_critical, related_to_org)
+    """
+    score = 0.0
+    matched: List[str] = []
+    is_critical = False
+    related_to_org = False
+
+    for kw in _COMPILED_KEYWORDS:
+        if kw.pattern.search(text):
+            score += kw.weight
+            matched.append(kw.word)
+            if kw.critical:
+                is_critical = True
+            if kw.related_to_org:
+                related_to_org = True
+
+    return score, matched, is_critical, related_to_org
+
+
+def _is_blacklisted(text: str) -> bool:
+    for p in _BLACKLIST_PATTERNS:
+        if p.search(text):
+            return True
+    return False
+
+
+def _source_boost(article: RawArticle) -> float:
+    """
+    boost امتیاز براساس ویژگی‌های فید.
+    - dedicated: تمرکز روی محیط‌زیست/سازمان → ضریب بیشتر
+    - weight_boost: وزن دستی تعریف‌شده در config
+    """
+    boost = 1.0
+    if getattr(article, "feed_dedicated", False):
+        boost *= 1.15
+    try:
+        wb = float(getattr(article, "feed_weight_boost", 1.0) or 1.0)
+        if wb <= 0:
+            wb = 1.0
+        boost *= wb
+    except Exception:
+        pass
+    return boost
+
+
+def _org_boost(related_to_org: bool) -> float:
+    """
+    اگر خبر به سازمان مرتبط باشد، امتیازش تقویت می‌شود.
+    """
+    if related_to_org:
+        return float(FILTER_ORG_BOOST)
+    return 1.0
+
+
+# -------------------------
+# Main API
+# -------------------------
+
+def filter_one(article: RawArticle, min_score: float = 1.0) -> FilterResult:
+    """
+    یک RawArticle را بررسی می‌کند و FilterResult برمی‌گرداند.
+    """
+    # متن جست‌وجو
+    text = build_search_text(article)
+
+    # بلاک‌لیست
+    if _is_blacklisted(text):
         return FilterResult(
-            False, score, "below_threshold", False,
-            f"امتیاز {score} < آستانه {threshold}",
-            matched,
+            article=article,
+            passed=False,
+            score=0.0,
+            category=DEFAULT_CATEGORY,
+            matched_keywords=[],
+            is_critical=False,
+            related_to_org=False,
+            reject_reason="blacklist",
         )
 
-    # ── دسته‌بندی و flag بحرانی ───────────────────────────────────────────────
-    category = _categorize(full_text)
-    critical = score >= CRITICAL_SCORE_THRESHOLD
+    # امتیاز keyword ها
+    kw_score, matched, kw_critical, related_to_org = _keyword_hits(text)
 
-    if critical:
-        log.info(
-            f"🚨 بحرانی (امتیاز={score}): {title[:50]} | "
-            f"دسته={category}"
-        )
+    # دسته‌بندی
+    category, cat_score = _match_category(text)
+
+    # critical بودن از:
+    # 1) critical keyword
+    # 2) critical category
+    is_critical = bool(kw_critical or _COMPILED_CATEGORIES.get(category, _CompiledCategory(category, False, [])).critical)
+
+    # امتیاز نهایی با boost ها
+    base_score = kw_score + cat_score
+    score = base_score * _source_boost(article) * _org_boost(related_to_org)
+
+    passed = bool(score >= float(min_score) or is_critical)
+
+    reject_reason = ""
+    if not passed:
+        # علت دقیق‌تر:
+        if base_score <= 0.0001:
+            reject_reason = "no_keyword_match"
+        else:
+            reject_reason = f"score_below_threshold({score:.2f}<{min_score:.2f})"
+
+    # title/summary اگر خیلی خالی بود، به لحاظ کیفیت کمی پایین‌تر حساب کنیم
+    # (اما رد قطعی نمی‌کنیم چون بعضی فیدها خلاصه ندارند)
+    if passed and (not (article.title or "").strip()):
+        # امتیاز را کمی کم می‌کنیم اما passed را نگه می‌داریم
+        score *= 0.9
 
     return FilterResult(
-        passed=True,
-        score=score,
+        article=article,
+        passed=passed,
+        score=float(score),
         category=category,
-        critical=critical,
-        matched_keywords=matched,
+        matched_keywords=matched[:50],  # جلوگیری از طول غیرضروری
+        is_critical=is_critical,
+        related_to_org=related_to_org,
+        reject_reason=reject_reason,
     )
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# فیلتر دسته‌ای (تابع اصلی برای main.py)
-# ══════════════════════════════════════════════════════════════════════════════
-def filter_articles(
-    raw_articles,          # list[RawArticle]
-    existing_uids: set[str],
-) -> list[tuple]:           # list[tuple[RawArticle, FilterResult]]
+def filter_many(raw_articles: Iterable[RawArticle], min_score: float = 1.0) -> Tuple[List[FilterResult], Dict[str, object]]:
     """
-    همه RawArticle ها را فیلتر می‌کند.
-
-    Returns:
-        لیست (article, result) برای آیتم‌هایی که passed=True
-        مرتب‌شده بر اساس score (بالاتر اول)
+    فیلتر کردن مجموعه‌ای از RawArticle ها.
+    خروجی:
+      - results: لیست FilterResult
+      - metrics: آمار خلاصه برای RunStats/health
     """
-    passed_pairs: list[tuple] = []
+    results: List[FilterResult] = []
+    passed = 0
+    rejected = 0
+    critical = 0
+    org_related = 0
 
-    # آمار برای logging
-    stats = {
-        "total":               0,
-        "passed":              0,
-        "rejected_duplicate":  0,
-        "rejected_blacklist":  0,
-        "rejected_score":      0,
-        "rejected_validation": 0,
+    by_category: Dict[str, int] = {}
+
+    for a in raw_articles:
+        r = filter_one(a, min_score=min_score)
+        results.append(r)
+
+        if r.passed:
+            passed += 1
+        else:
+            rejected += 1
+
+        if r.is_critical:
+            critical += 1
+        if r.related_to_org:
+            org_related += 1
+
+        by_category[r.category] = by_category.get(r.category, 0) + 1
+
+    metrics = {
+        "raw_total": len(list(raw_articles)) if not isinstance(raw_articles, list) else len(raw_articles),
+        "results_total": len(results),
+        "passed": passed,
+        "rejected": rejected,
+        "critical": critical,
+        "org_related": org_related,
+        "by_category": by_category,
     }
 
-    for article in raw_articles:
-        stats["total"] += 1
-
-        result = filter_article(
-            title=article.title,
-            summary=article.summary,
-            source=article.source,
-            dedicated=article.dedicated,
-            uid=article.uid,
-            existing_uids=existing_uids,
-        )
-
-        if result.passed:
-            passed_pairs.append((article, result))
-            stats["passed"] += 1
-        else:
-            reason = result.reject_reason or ""
-            if "تکراری"    in reason: stats["rejected_duplicate"]  += 1
-            elif "بلک‌لیست" in reason: stats["rejected_blacklist"]  += 1
-            elif "ناقص"    in reason: stats["rejected_validation"] += 1
-            else:                       stats["rejected_score"]      += 1
-
-    # مرتب‌سازی: بحرانی‌ها اول، بعد بر اساس score نزولی
-    passed_pairs.sort(
-        key=lambda x: (x[1].critical, x[1].score),
-        reverse=True,
-    )
+    # اگر raw_articles iterator بوده، بالا len را مصرف کرده؛ ولی ما raw_articles را
+    # قبلاً پیمایش کرده‌ایم. برای جلوگیری از bug، بهتر است raw_articles را list کنیم.
+    # اینجا اصلاح می‌کنیم: metrics["raw_total"] را از results می‌گیریم.
+    metrics["raw_total"] = len(results)
 
     log.info(
-        f"📊 فیلتر: "
-        f"کل={stats['total']} | "
-        f"✅ قبول={stats['passed']} | "
-        f"🔁 تکراری={stats['rejected_duplicate']} | "
-        f"🚫 بلک‌لیست={stats['rejected_blacklist']} | "
-        f"📉 امتیاز={stats['rejected_score']} | "
-        f"⚠️  ناقص={stats['rejected_validation']}"
+        "Filter done | raw=%s passed=%s rejected=%s critical=%s org_related=%s",
+        metrics["raw_total"],
+        passed,
+        rejected,
+        critical,
+        org_related,
     )
 
-    return passed_pairs
+    return results, metrics
+
+
+def debug_filter_snapshot(results: Iterable[FilterResult], limit: int = 10) -> List[dict]:
+    """
+    خروجی خلاصه برای healthcheck/debug (بدون متن کامل).
+    """
+    out: List[dict] = []
+    for i, r in enumerate(results):
+        if i >= limit:
+            break
+        a = r.article
+        out.append(
+            {
+                "uid": a.uid,
+                "passed": r.passed,
+                "score": round(float(r.score), 2),
+                "category": r.category,
+                "is_critical": r.is_critical,
+                "related_to_org": r.related_to_org,
+                "matched_keywords": r.matched_keywords[:10],
+                "title": truncate(a.title or "", 120),
+                "source": a.source_name,
+            }
+        )
+    return out
+
+
+__all__ = [
+    "normalize_fa",
+    "build_search_text",
+    "filter_one",
+    "filter_many",
+    "debug_filter_snapshot",
+]
