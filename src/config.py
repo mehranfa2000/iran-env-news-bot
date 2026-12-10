@@ -1,13 +1,12 @@
 """
-config.py — تنظیمات مرکزی سامانه پایش هوشمند محیط‌زیست
-نسخه: 4.2.0
-
-اصول:
-- هر مقدار قابل override از متغیر محیطی است
-- اعتبارسنجی هنگام import (نه runtime)
-- هیچ secret داخل کد نیست
-- یک منبع واحد برای تمام تنظیمات
+src/config.py
+═══════════════════════════════════════════════════════════════════════════════
+ سامانه پایش هوشمند اخبار محیط‌زیست ایران — نسخه ۵.۰
+ تنها منبع حقیقت (Single Source of Truth) برای کل پروژه
+ آذر ۱۴۰۵
+═══════════════════════════════════════════════════════════════════════════════
 """
+
 from __future__ import annotations
 
 import os
@@ -15,476 +14,540 @@ import sys
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Final
 
-log = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 # ══════════════════════════════════════════════════════════════════════════════
-# توابع کمکی خواندن متغیرهای محیطی
+#  ۱. مسیرها
 # ══════════════════════════════════════════════════════════════════════════════
 
-def _env_str(key: str, default: str = "") -> str:
+ROOT: Final[Path] = Path(__file__).resolve().parent.parent
+DATA_DIR: Final[Path] = ROOT / "data"
+LOG_DIR: Final[Path] = ROOT / "logs"
+
+# فایل‌های داده
+NEWS_FILE: Final[Path]        = DATA_DIR / "news.json"
+STATS_PATH: Final[Path]       = DATA_DIR / "run_stats.json"
+ANALYSIS_FILE: Final[Path]    = DATA_DIR / "daily_analysis.json"
+SEEN_UIDS_PATH: Final[Path]   = DATA_DIR / "seen_uids.json"
+USAGE_PATH: Final[Path]       = DATA_DIR / "usage.json"
+ALERT_STATE_PATH: Final[Path] = DATA_DIR / "alert_state.json"
+SOURCE_HEALTH_PATH: Final[Path] = DATA_DIR / "source_health.json"
+DB_PATH: Final[Path]          = DATA_DIR / "news.db"
+
+# فایل لاگ
+LOG_FILE: Final[Path] = LOG_DIR / "agent.log"
+
+def _ensure_dirs() -> None:
+    """ایجاد پوشه‌های لازم در اولین اجرا."""
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+#  ۲. کمک‌کننده‌های خواندن متغیرهای محیطی
+# ══════════════════════════════════════════════════════════════════════════════
+
+def _env(key: str, default: str = "") -> str:
     return os.environ.get(key, default).strip()
 
 def _env_int(key: str, default: int) -> int:
-    raw = os.environ.get(key, "")
     try:
-        return int(raw.strip())
-    except (ValueError, AttributeError):
+        return int(os.environ.get(key, default))
+    except (ValueError, TypeError):
         return default
 
 def _env_float(key: str, default: float) -> float:
-    raw = os.environ.get(key, "")
     try:
-        return float(raw.strip())
-    except (ValueError, AttributeError):
+        return float(os.environ.get(key, default))
+    except (ValueError, TypeError):
         return default
 
-def _env_bool(key: str, default: bool) -> bool:
-    raw = os.environ.get(key, "").strip().lower()
-    if raw in ("1", "true", "yes", "on"):
+def _env_bool(key: str, default: bool = False) -> bool:
+    val = os.environ.get(key, "").strip().lower()
+    if val in ("1", "true", "yes"):
         return True
-    if raw in ("0", "false", "no", "off"):
+    if val in ("0", "false", "no"):
         return False
     return default
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# مسیرها
+#  ۳. کلیدهای API و رمزها (از متغیر محیطی — هرگز در کد ثابت نشوند)
 # ══════════════════════════════════════════════════════════════════════════════
-ROOT             = Path(__file__).parent.parent   # ریشه پروژه
-DATA_DIR         = ROOT / "data"
-NEWS_JSON_PATH   = str(DATA_DIR / "news.json")
-STATS_JSON_PATH  = str(DATA_DIR / "run_stats.json")
-DAILY_JSON_PATH  = str(DATA_DIR / "daily_analysis.json")
-LOG_PATH         = str(DATA_DIR / "agent.log")
+
+GEMINI_API_KEY: Final[str]      = _env("GEMINI_API_KEY")
+TELEGRAM_BOT_TOKEN: Final[str]  = _env("TELEGRAM_BOT_TOKEN")
+TELEGRAM_CHANNEL_ID: Final[str] = _env("TELEGRAM_CHANNEL_ID")
+BALE_BOT_TOKEN: Final[str]      = _env("BALE_BOT_TOKEN")
+BALE_CHANNEL_ID: Final[str]     = _env("BALE_CHANNEL_ID")
+ADMIN_CHAT_IDS: Final[list[str]] = [
+    cid.strip()
+    for cid in _env("ADMIN_CHAT_IDS").split(",")
+    if cid.strip()
+]
+ADMIN_USER_IDS: Final[list[str]] = [
+    uid.strip()
+    for uid in _env("ADMIN_USER_IDS").split(",")
+    if uid.strip()
+]
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# کلیدها و توکن‌ها (فقط از متغیر محیطی)
+#  ۴. تنظیمات هوش مصنوعی
 # ══════════════════════════════════════════════════════════════════════════════
-TELEGRAM_BOT_TOKEN:  str = _env_str("TELEGRAM_BOT_TOKEN")
-TELEGRAM_CHANNEL_ID: str = _env_str("TELEGRAM_CHANNEL_ID")
-BALE_BOT_TOKEN:      str = _env_str("BALE_BOT_TOKEN")
-BALE_CHANNEL_ID:     str = _env_str("BALE_CHANNEL_ID")
-GEMINI_API_KEY:      str = _env_str("GEMINI_API_KEY")
+
+AI_MODEL: Final[str]               = _env("AI_MODEL", "gemini-2.0-flash")
+AI_MAX_PER_RUN: Final[int]         = _env_int("AI_MAX_PER_RUN", 5)
+AI_SUMMARY_MAX_PER_RUN: Final[int] = _env_int("AI_SUMMARY_MAX_PER_RUN", 5)
+AI_MAX_PER_DAY: Final[int]         = _env_int("AI_MAX_PER_DAY", 20)
+AI_ANALYSIS_MAX_TOKENS: Final[int] = _env_int("AI_ANALYSIS_MAX_TOKENS", 800)
+AI_SUMMARY_MAX_TOKENS: Final[int]  = _env_int("AI_SUMMARY_MAX_TOKENS", 100)
+AI_ANALYSIS_TEMP: Final[float]     = _env_float("AI_ANALYSIS_TEMP", 0.3)
+AI_SUMMARY_TEMP: Final[float]      = _env_float("AI_SUMMARY_TEMP", 0.2)
+
+# قیمت تخمینی برای گزارش مصرف (دلار به ازای هر میلیون توکن)
+GEMINI_PRICE_IN_PER_M: Final[float]  = _env_float("GEMINI_PRICE_IN_PER_M",  0.10)
+GEMINI_PRICE_OUT_PER_M: Final[float] = _env_float("GEMINI_PRICE_OUT_PER_M", 0.40)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# تنظیمات AI
+#  ۵. تنظیمات لاگ
 # ══════════════════════════════════════════════════════════════════════════════
-AI_MODEL:               str   = _env_str("AI_MODEL", "gemini-3.6-flash")
-AI_MAX_PER_RUN:         int   = _env_int("AI_MAX_PER_RUN",    5)
-AI_SUMMARY_MAX_PER_RUN: int   = _env_int("AI_SUMMARY_MAX",    5)
-AI_MAX_PER_DAY:         int   = _env_int("AI_MAX_PER_DAY",   20)
-AI_TIMEOUT_SEC:         int   = _env_int("AI_TIMEOUT_SEC",   30)
-AI_RPM_SLEEP:           float = _env_float("AI_RPM_SLEEP",   6.5)   # 10 RPM → حداقل 6s
+
+LOG_MAX_BYTES: Final[int]     = _env_int("LOG_MAX_BYTES", 5 * 1024 * 1024)  # 5MB
+LOG_BACKUP_COUNT: Final[int]  = _env_int("LOG_BACKUP_COUNT", 3)
+LOG_FILE_LEVEL: Final[str]    = _env("LOG_FILE_LEVEL", "DEBUG").upper()
+LOG_CONSOLE_LEVEL: Final[str] = _env("LOG_CONSOLE_LEVEL", "INFO").upper()
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# آدرس‌های API
+#  ۶. تنظیمات ذخیره‌سازی
 # ══════════════════════════════════════════════════════════════════════════════
-TELEGRAM_API_BASE: str = "https://api.telegram.org/bot"
-BALE_API_BASE:     str = "https://tapi.bale.ai/bot"
+
+MAX_STORED_NEWS: Final[int]          = _env_int("MAX_STORED_NEWS", 1000)
+MAX_NEWS_PER_RUN: Final[int]         = _env_int("MAX_NEWS_PER_RUN", 30)
+MAX_NEWS_AGE_DAYS: Final[int]        = _env_int("MAX_NEWS_AGE_DAYS", 30)
+SEEN_UIDS_RETENTION_DAYS: Final[int] = _env_int("SEEN_UIDS_RETENTION_DAYS", 60)
+SEEN_UIDS_HARD_CAP: Final[int]       = _env_int("SEEN_UIDS_HARD_CAP", 20_000)
+MAX_RUN_STATS: Final[int]            = _env_int("MAX_RUN_STATS", 168)  # ۷ روز × ۲۴ ساعت
+
+# خروجی JSON برای داشبورد وب (کنار SQLite)
+EXPORT_JSON: Final[bool] = _env_bool("EXPORT_JSON", True)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# تنظیمات جمع‌آوری
+#  ۷. تنظیمات جمع‌آوری
 # ══════════════════════════════════════════════════════════════════════════════
-COLLECTOR_MAX_WORKERS:  int   = _env_int("COLLECTOR_MAX_WORKERS", 6)
-COLLECTOR_TIMEOUT_SEC:  int   = _env_int("COLLECTOR_TIMEOUT_SEC", 15)
-COLLECTOR_RETRY_COUNT:  int   = _env_int("COLLECTOR_RETRY_COUNT",  3)
-COLLECTOR_RETRY_DELAY:  float = _env_float("COLLECTOR_RETRY_DELAY", 2.0)
+
+COLLECTOR_WORKERS: Final[int]  = _env_int("COLLECTOR_WORKERS", 6)
+COLLECTOR_TIMEOUT: Final[int]  = _env_int("COLLECTOR_TIMEOUT", 15)
+COLLECTOR_MAX_AGE_H: Final[int] = _env_int("COLLECTOR_MAX_AGE_H", 25)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# تنظیمات فیلتر
+#  ۸. تنظیمات ارسال (تلگرام / بله)
 # ══════════════════════════════════════════════════════════════════════════════
-SCORE_THRESHOLD_DEDICATED: int = _env_int("SCORE_THRESHOLD_DEDICATED", 2)
-SCORE_THRESHOLD_GENERAL:   int = _env_int("SCORE_THRESHOLD_GENERAL",   5)
-CRITICAL_SCORE_THRESHOLD:  int = _env_int("CRITICAL_SCORE_THRESHOLD",  15)
+
+SEND_DELAY_SECONDS: Final[float]  = _env_float("SEND_DELAY_SECONDS", 4.0)
+SEND_MAX_RETRIES: Final[int]      = _env_int("SEND_MAX_RETRIES", 3)
+SEND_RETRY_BASE: Final[float]     = _env_float("SEND_RETRY_BASE", 2.0)
+SEND_RATE_LIMIT_MAX: Final[int]   = _env_int("SEND_RATE_LIMIT_MAX", 5)  # حداکثر تلاش مجدد برای ۴۲۹
+CAPTION_MAX_LEN: Final[int]       = _env_int("CAPTION_MAX_LEN", 1024)
+MESSAGE_MAX_LEN: Final[int]       = _env_int("MESSAGE_MAX_LEN", 4096)
+BOT_SIGNATURE: Final[str]         = _env(
+    "BOT_SIGNATURE",
+    "\n\n🌿 <i>سامانه پایش اخبار محیط‌زیست ایران</i>"
+)
+
+# آدرس پایه APIها
+TELEGRAM_API_BASE: Final[str] = "https://api.telegram.org/bot"
+BALE_API_BASE: Final[str]     = "https://tapi.bale.ai/bot"
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# تنظیمات ذخیره‌سازی
+#  ۹. تنظیمات سلامت منابع
 # ══════════════════════════════════════════════════════════════════════════════
-MAX_NEWS_PER_RUN: int = _env_int("MAX_NEWS_PER_RUN", 30)
-MAX_STORED_NEWS:  int = _env_int("MAX_STORED_NEWS", 1000)
+
+SOURCE_FAIL_THRESHOLD: Final[int]      = _env_int("SOURCE_FAIL_THRESHOLD", 3)
+SOURCE_COOLDOWN_HOURS: Final[float]    = _env_float("SOURCE_COOLDOWN_HOURS", 1.0)
+SOURCE_MAX_COOLDOWN_HOURS: Final[float] = _env_float("SOURCE_MAX_COOLDOWN_HOURS", 48.0)
+SOURCE_EMA_ALPHA: Final[float]         = _env_float("SOURCE_EMA_ALPHA", 0.3)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# تنظیمات ارسال
+#  ۱۰. تنظیمات هشدار و ادمین
 # ══════════════════════════════════════════════════════════════════════════════
-DELAY_BETWEEN_SENDS:  float = _env_float("DELAY_BETWEEN_SENDS", 4.0)
-SEND_RETRY_COUNT:     int   = _env_int("SEND_RETRY_COUNT",    2)
-SEND_RETRY_DELAY:     float = _env_float("SEND_RETRY_DELAY",  3.0)
-CAPTION_MAX_LEN:      int   = _env_int("CAPTION_MAX_LEN",  1020)
-MESSAGE_MAX_LEN:      int   = _env_int("MESSAGE_MAX_LEN",  4000)
-IMAGE_CHECK_TIMEOUT:  int   = _env_int("IMAGE_CHECK_TIMEOUT", 5)
+
+ALERT_REPEAT_SUPPRESS_H: Final[float] = _env_float("ALERT_REPEAT_SUPPRESS_H", 4.0)
+ADMIN_MAX_PAUSE_HOURS: Final[float]   = _env_float("ADMIN_MAX_PAUSE_HOURS", 168.0)  # ۷ روز
+ADMIN_CMD_MAX_AGE_S: Final[int]       = _env_int("ADMIN_CMD_MAX_AGE_S", 60)
+ADMIN_REPLY_MAX_LEN: Final[int]       = _env_int("ADMIN_REPLY_MAX_LEN", 3500)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# مدل FeedConfig
+#  ۱۱. تنظیمات healthcheck
 # ══════════════════════════════════════════════════════════════════════════════
+
+HEALTH_MIN_DISK_MB: Final[int]   = _env_int("HEALTH_MIN_DISK_MB", 100)
+HEALTH_MAX_RUN_AGE_H: Final[float] = _env_float("HEALTH_MAX_RUN_AGE_H", 2.0)
+HEALTH_MAX_REPORT_AGE_H: Final[float] = _env_float("HEALTH_MAX_REPORT_AGE_H", 25.0)
+HEALTH_MAX_FAIL_RATIO: Final[float] = _env_float("HEALTH_MAX_FAIL_RATIO", 0.5)
+
+USAGE_RETENTION_DAYS: Final[int] = _env_int("USAGE_RETENTION_DAYS", 90)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+#  ۱۲. تنظیمات فیلتر
+# ══════════════════════════════════════════════════════════════════════════════
+
+FILTER_MIN_TITLE_LEN: Final[int]      = _env_int("FILTER_MIN_TITLE_LEN", 10)
+FILTER_MIN_SCORE: Final[float]        = _env_float("FILTER_MIN_SCORE", 1.0)
+FILTER_DEDICATED_BOOST: Final[float]  = _env_float("FILTER_DEDICATED_BOOST", 1.3)
+FILTER_CRITICAL_THRESHOLD: Final[float] = _env_float("FILTER_CRITICAL_THRESHOLD", 5.0)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+#  ۱۳. User-Agentها برای درخواست‌های HTTP
+# ══════════════════════════════════════════════════════════════════════════════
+
+USER_AGENTS: Final[list[str]] = [
+    "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 "
+    "(KHTML, like Gecko) Version/18.0 Safari/605.1.15",
+    "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0",
+    "Feedfetcher-Google; (+http://www.google.com/feedfetcher.html)",
+    "python-requests/2.32.3",
+]
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+#  ۱۴. تعریف منابع RSS
+# ══════════════════════════════════════════════════════════════════════════════
+
 @dataclass(frozen=True)
 class FeedConfig:
-    """پیکربندی یک منبع RSS."""
-    name:          str
-    url:           str
-    dedicated:     bool = True    # اختصاصی محیط‌زیست → آستانه پایین‌تر
-    skip_on_error: bool = False   # اگر True: خطا را log کن، ادامه بده
+    name: str
+    url: str
+    dedicated: bool = False   # اگر True: فقط اخبار محیط‌زیست
+    weight_boost: float = 1.0 # ضریب امتیاز برای این منبع
+    language: str = "fa"      # زبان پیش‌فرض
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# ۱۳ فید RSS اختصاصی محیط‌زیست
-# ══════════════════════════════════════════════════════════════════════════════
-RSS_FEEDS: list[FeedConfig] = [
+FEEDS: Final[list[FeedConfig]] = [
+    # ── خبرگزاری‌های اختصاصی محیط‌زیست ──────────────────────────────────────
     FeedConfig(
-        name="مهر — محیط‌زیست",
-        url="https://www.mehrnews.com/rss/tp/64",
-        skip_on_error=True,          # BOM/bozo شناخته‌شده
+        name="خبرگزاری محیط‌زیست (ایسنا - محیط‌زیست)",
+        url="https://www.isna.ir/rss/tp/8",
+        dedicated=True,
+        weight_boost=1.5,
     ),
     FeedConfig(
-        name="همشهری آنلاین — محیط‌زیست",
-        url="https://www.hamshahrionline.ir/rss/tp/584",
+        name="ایرنا - محیط‌زیست",
+        url="https://www.irna.ir/rss/tp/8",
+        dedicated=True,
+        weight_boost=1.5,
     ),
     FeedConfig(
-        name="خبرآنلاین — محیط‌زیست",
-        url="https://www.khabaronline.ir/rss/tp/44",
+        name="مهر - محیط‌زیست",
+        url="https://www.mehrnews.com/rss/tp/16",
+        dedicated=True,
+        weight_boost=1.4,
     ),
     FeedConfig(
-        name="خبرآنلاین — طبیعت",
-        url="https://www.khabaronline.ir/rss/tp/75",
+        name="فارس - محیط‌زیست",
+        url="https://www.farsnews.ir/rss/tp/environment",
+        dedicated=True,
+        weight_boost=1.4,
     ),
     FeedConfig(
-        name="سلامت نیوز — محیط‌زیست",
-        url="https://www.salamatnews.com/rss/tp/11",
+        name="تسنیم - محیط‌زیست",
+        url="https://www.tasnimnews.com/fa/rss/feed/0/8/0",
+        dedicated=True,
+        weight_boost=1.3,
     ),
     FeedConfig(
-        name="سلامت نیوز — اکوسیستم",
-        url="https://www.salamatnews.com/rss/pl/240",
+        name="شبکه اطلاع‌رسانی آب و محیط‌زیست (شانا)",
+        url="https://www.shana.ir/rss",
+        dedicated=True,
+        weight_boost=1.4,
+    ),
+    # ── خبرگزاری‌های عمومی ───────────────────────────────────────────────────
+    FeedConfig(
+        name="ایسنا - عمومی",
+        url="https://www.isna.ir/rss",
+        dedicated=False,
+        weight_boost=1.0,
     ),
     FeedConfig(
-        name="ایمنا — محیط‌زیست",
-        url="https://www.imna.ir/rss/tp/153",
+        name="ایرنا - عمومی",
+        url="https://www.irna.ir/rss",
+        dedicated=False,
+        weight_boost=1.0,
     ),
     FeedConfig(
-        name="صدا و سیما — محیط‌زیست اجتماعی",
-        url="https://www.iribnews.ir/fa/rss/7/39",
+        name="مهر - عمومی",
+        url="https://www.mehrnews.com/rss",
+        dedicated=False,
+        weight_boost=1.0,
     ),
     FeedConfig(
-        name="صدا و سیما — محیط‌زیست اقتصادی",
-        url="https://www.iribnews.ir/fa/rss/6/8",
+        name="فارس - عمومی",
+        url="https://www.farsnews.ir/rss",
+        dedicated=False,
+        weight_boost=1.0,
     ),
     FeedConfig(
-        name="صدا و سیما — آب و انرژی",
-        url="https://www.iribnews.ir/fa/rss/6/46",
+        name="تسنیم - عمومی",
+        url="https://www.tasnimnews.com/fa/rss/feed",
+        dedicated=False,
+        weight_boost=1.0,
     ),
     FeedConfig(
-        name="باشگاه خبرنگاران — محیط‌زیست",
-        url="https://www.yjc.ir/fa/rss/5/74",
-        skip_on_error=True,          # HTTP 403 از GitHub Actions
+        name="خبرآنلاین",
+        url="https://www.khabaronline.ir/rss",
+        dedicated=False,
+        weight_boost=0.9,
     ),
     FeedConfig(
-        name="روزنامه حیات — محیط‌زیست",
-        url="https://www.hayat.ir/rss/tp/94",
-        skip_on_error=True,
-    ),
-    FeedConfig(
-        name="اطلاعات — گردشگری و محیط‌زیست",
-        url="https://www.ettelaat.com/rss/tp/65",
-        skip_on_error=True,
+        name="دیده‌بان ایران",
+        url="https://didebaniiran.ir/feed",
+        dedicated=False,
+        weight_boost=0.9,
     ),
 ]
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# User-Agents (چرخشی در collector)
+#  ۱۵. دسته‌بندی‌های اخبار
 # ══════════════════════════════════════════════════════════════════════════════
-USER_AGENTS: list[str] = [
-    # مرورگرهای واقعی
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/120.0.0.0 Safari/537.36",
 
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-    "AppleWebKit/605.1.15 (KHTML, like Gecko) "
-    "Version/17.0 Safari/605.1.15",
-
-    "Mozilla/5.0 (X11; Linux x86_64; rv:109.0) "
-    "Gecko/20100101 Firefox/115.0",
-
-    # Bot-friendly
-    "feedfetcher-google; (+http://www.google.com/feedfetcher.html)",
-    "Googlebot/2.1 (+http://www.google.com/bot.html)",
-    "Mozilla/5.0 (compatible; Baiduspider/2.0)",
-]
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-# دسته‌بندی‌های محیط‌زیستی
-# ══════════════════════════════════════════════════════════════════════════════
 @dataclass(frozen=True)
 class CategoryConfig:
-    key:      str
-    fa:       str
-    emoji:    str
-    color:    str
-    keywords: tuple[str, ...]
+    key: str           # کلید انگلیسی (در دیتابیس)
+    label_fa: str      # برچسب فارسی
+    emoji: str         # ایموجی
+    keywords: list[str] = field(default_factory=list)
+    critical: bool = False  # آیا این دسته بحرانی است؟
 
 
-CATEGORIES: list[CategoryConfig] = [
+CATEGORIES: Final[list[CategoryConfig]] = [
     CategoryConfig(
-        key="air_water_soil",
-        fa="آلودگی هوا، آب و خاک",
-        emoji="🌬️",
-        color="#ef4444",
-        keywords=(
-            "آلودگی", "آلوده", "هوای آلوده", "خاک آلوده", "آب آلوده",
-            "فاضلاب", "پساب", "دود", "ذرات معلق", "PM2.5", "PM10",
-            "اکسید نیتروژن", "دی‌اکسید گوگرد", "ازن", "سرب", "جیوه",
-            "کادمیوم", "پلاستیک", "زباله", "پسماند", "انباشت زباله",
-            "آلودگی صوتی", "نیترات", "فسفات", "شوینده", "سم کشاورزی",
-        ),
+        key="air_pollution",
+        label_fa="آلودگی هوا",
+        emoji="🌫️",
+        critical=True,
+        keywords=["آلودگی هوا", "ذرات معلق", "PM2.5", "PM10", "شاخص کیفیت هوا",
+                  "AQI", "اوزون", "دی‌اکسیدگوگرد", "مونوکسیدکربن", "کربن"],
+    ),
+    CategoryConfig(
+        key="water",
+        label_fa="آب و خشکسالی",
+        emoji="💧",
+        critical=True,
+        keywords=["خشکسالی", "بحران آب", "دریاچه ارومیه", "هامون", "سدها",
+                  "آب‌وهوا", "سیلاب", "فرسایش", "آبخوان", "آبخیز", "تالاب"],
+    ),
+    CategoryConfig(
+        key="deforestation",
+        label_fa="جنگل و منابع طبیعی",
+        emoji="🌲",
+        critical=False,
+        keywords=["جنگل‌زدایی", "قطع درخت", "منابع طبیعی", "مرتع",
+                  "بیابان‌زایی", "فرسایش خاک", "آتش‌سوزی جنگل"],
     ),
     CategoryConfig(
         key="wildlife",
-        fa="حیات وحش و تنوع زیستی",
+        label_fa="حیات وحش",
         emoji="🐆",
-        color="#f97316",
-        keywords=(
-            "حیات وحش", "یوزپلنگ", "پلنگ", "گرگ", "خرس", "آهو",
-            "گوزن", "کرکس", "عقاب", "فلامینگو", "پرنده", "ماهی",
-            "مرجان", "تنوع زیستی", "گونه در خطر", "انقراض",
-            "قاچاق حیوانات", "صید غیرمجاز", "شکار غیرمجاز",
-            "حفاظت گونه", "پارک ملی", "زیستگاه",
-        ),
-    ),
-    CategoryConfig(
-        key="water_wetlands",
-        fa="تالاب‌ها، دریاها و منابع آب",
-        emoji="🌊",
-        color="#3b82f6",
-        keywords=(
-            "تالاب", "دریاچه ارومیه", "دریای خزر", "خلیج فارس",
-            "دریای عمان", "رودخانه", "بحران آب", "کم‌آبی",
-            "خشکسالی", "آب زیرزمینی", "آبخوان", "سد",
-            "منابع آبی", "تالاب انزلی", "هور العظیم",
-            "شوری آب", "آب شرب",
-        ),
+        critical=False,
+        keywords=["یوزپلنگ", "پلنگ", "گرگ", "خرس", "گونه در معرض خطر",
+                  "شکار غیرمجاز", "حیات وحش", "تنوع زیستی", "گونه"],
     ),
     CategoryConfig(
         key="climate",
-        fa="تغییر اقلیم و بحران‌های طبیعی",
+        label_fa="تغییر اقلیم",
         emoji="🌡️",
-        color="#8b5cf6",
-        keywords=(
-            "تغییر اقلیم", "گرمایش زمین", "کربن", "دی‌اکسید کربن",
-            "گازهای گلخانه‌ای", "سیلاب", "طوفان", "گرد و غبار",
-            "ریزگرد", "آتش‌سوزی", "موج گرما", "COP", "پاریس",
-            "کاهش کربن", "جذب کربن",
-        ),
+        critical=True,
+        keywords=["تغییر اقلیم", "گرمایش زمین", "گازهای گلخانه‌ای",
+                  "کربن", "انرژی تجدیدپذیر", "سیاره", "دما"],
     ),
     CategoryConfig(
-        key="forests",
-        fa="جنگل‌ها، مراتع و منابع طبیعی",
-        emoji="🌲",
-        color="#22c55e",
-        keywords=(
-            "جنگل", "مرتع", "جنگل‌زدایی", "قطع درخت",
-            "آتش‌سوزی جنگل", "منابع طبیعی", "حوضه آبخیز",
-            "جنگل هیرکانی", "ارسباران", "زاگرس", "معدن",
-            "استخراج معدن", "درختکاری",
-        ),
+        key="pollution",
+        label_fa="آلودگی محیط‌زیست",
+        emoji="☣️",
+        critical=True,
+        keywords=["آلودگی", "پسماند", "زباله", "فاضلاب", "سموم",
+                  "مواد شیمیایی", "آلاینده", "نشت"],
     ),
     CategoryConfig(
         key="policy",
-        fa="سیاست‌ها، قوانین و سازمان",
-        emoji="🏛️",
-        color="#64748b",
-        keywords=(
-            "سازمان حفاظت", "قانون محیط زیست", "مصوبه",
-            "معاونت محیط زیست", "بودجه محیط زیست",
-            "آیین‌نامه زیست‌محیطی", "جریمه زیست‌محیطی",
-            "توافقنامه محیط زیست", "UNEP", "یونپ",
-            "برنامه محیط زیست",
-        ),
-    ),
-    CategoryConfig(
-        key="sustainable",
-        fa="توسعه پایدار و انرژی پاک",
-        emoji="♻️",
-        color="#10b981",
-        keywords=(
-            "توسعه پایدار", "انرژی تجدیدپذیر", "خورشیدی", "بادی",
-            "برق سبز", "هیدروژن سبز", "بیوگاز", "بازیافت",
-            "اقتصاد چرخشی", "ساختمان سبز", "حمل‌ونقل سبز",
-            "پنل خورشیدی", "توربین بادی", "صرفه‌جویی انرژی",
-            "ISO 14001",
-        ),
+        label_fa="قوانین و سیاست‌گذاری",
+        emoji="📋",
+        critical=False,
+        keywords=["قانون", "مصوبه", "دستورالعمل", "وزارت نیرو",
+                  "سازمان محیط‌زیست", "دولت", "بودجه"],
     ),
 ]
 
-# دیکشنری سریع: key → CategoryConfig
-CATEGORY_MAP: dict[str, CategoryConfig] = {c.key: c for c in CATEGORIES}
+# نگاشت سریع کلید → CategoryConfig
+CATEGORY_MAP: Final[dict[str, CategoryConfig]] = {c.key: c for c in CATEGORIES}
+
+# دسته پیش‌فرض
+DEFAULT_CATEGORY: Final[str] = "policy"
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# بلک‌لیست (رد فوری — نباید با کلمات محیط‌زیستی ترکیب بشوند)
+#  ۱۶. کلمات کلیدی با وزن (تنها تعریف در کل پروژه)
 # ══════════════════════════════════════════════════════════════════════════════
-BLACKLIST: list[str] = [
-    # ورزش
-    "فوتبال", "والیبال", "بسکتبال", "کشتی", "وزنه‌برداری",
-    "لیگ برتر", "جام جهانی", "المپیک", "مسابقات ورزشی",
-    "تیم ملی فوتبال", "لیگ فوتبال",
-    # مالی (بدون ترکیب محیط‌زیستی)
-    "بازار سهام", "بورس اوراق", "سکه طلا", "قیمت دلار",
-    "نرخ ارز", "صندوق سرمایه‌گذاری",
-    # حوادث ترافیکی
-    "تصادف رانندگی", "واژگونی خودرو", "تلفات جاده",
-    # فرهنگی-هنری (بدون ربط محیط‌زیستی)
-    "جشنواره فیلم", "اکران فیلم", "موسیقی پاپ",
-    "مجلس شعر", "نمایشگاه نقاشی",
+
+@dataclass(frozen=True)
+class Keyword:
+    word: str
+    weight: float = 1.0
+    critical: bool = False   # اگر True: خبر را بحرانی علامت می‌زند
+
+
+KEYWORDS: Final[list[Keyword]] = [
+    # ── بحرانی (وزن بالا) ─────────────────────────────────────────────────
+    Keyword("آلودگی هوا",         weight=3.0, critical=True),
+    Keyword("بحران آب",           weight=3.0, critical=True),
+    Keyword("خشکسالی",            weight=2.5, critical=True),
+    Keyword("سیلاب",              weight=2.5, critical=True),
+    Keyword("آتش‌سوزی",           weight=2.5, critical=True),
+    Keyword("ذرات معلق",          weight=2.5, critical=True),
+    Keyword("PM2.5",              weight=2.5, critical=True),
+    Keyword("فاجعه زیست‌محیطی",   weight=3.0, critical=True),
+    Keyword("آلودگی آب",          weight=2.5, critical=True),
+    Keyword("نشت نفت",            weight=3.0, critical=True),
+    Keyword("ریزگرد",             weight=2.0, critical=True),
+    Keyword("گردوغبار",           weight=2.0, critical=True),
+    Keyword("فرونشست",            weight=2.5, critical=True),
+    Keyword("زلزله",              weight=2.0, critical=True),
+    Keyword("سونامی",             weight=2.5, critical=True),
+
+    # ── محیط‌زیستی (وزن متوسط) ────────────────────────────────────────────
+    Keyword("محیط‌زیست",          weight=2.0),
+    Keyword("دریاچه ارومیه",      weight=2.0),
+    Keyword("تالاب",              weight=1.5),
+    Keyword("جنگل",               weight=1.5),
+    Keyword("مرتع",               weight=1.5),
+    Keyword("بیابان‌زایی",        weight=2.0),
+    Keyword("فرسایش خاک",         weight=1.5),
+    Keyword("منابع طبیعی",        weight=1.5),
+    Keyword("حیات وحش",           weight=1.5),
+    Keyword("یوزپلنگ",            weight=2.0),
+    Keyword("پلنگ ایرانی",        weight=2.0),
+    Keyword("گونه در معرض خطر",   weight=2.0),
+    Keyword("شکار غیرمجاز",       weight=2.0),
+    Keyword("تنوع زیستی",         weight=1.5),
+    Keyword("تغییر اقلیم",        weight=2.0),
+    Keyword("گرمایش زمین",        weight=2.0),
+    Keyword("گازهای گلخانه‌ای",   weight=1.5),
+    Keyword("انرژی تجدیدپذیر",    weight=1.5),
+    Keyword("پنل خورشیدی",        weight=1.0),
+    Keyword("توربین بادی",        weight=1.0),
+    Keyword("آبخوان",             weight=1.5),
+    Keyword("کم‌آبی",             weight=2.0),
+    Keyword("پسماند",             weight=1.5),
+    Keyword("زباله",              weight=1.0),
+    Keyword("بازیافت",            weight=1.0),
+    Keyword("فاضلاب",             weight=1.5),
+    Keyword("آلاینده",            weight=2.0),
+    Keyword("کربن",               weight=1.5),
+    Keyword("اکوسیستم",           weight=1.5),
+    Keyword("زیست‌بوم",           weight=1.5),
+    Keyword("سازمان محیط‌زیست",   weight=1.5),
+    Keyword("وزارت نیرو",         weight=1.0),
+    Keyword("سد",                 weight=1.0),
+    Keyword("آبخیز",              weight=1.5),
+    Keyword("کویر",               weight=1.0),
+
+    # ── کوتاه اما مهم (نیاز به مرز کلمه دارند) ──────────────────────────
+    Keyword("آب",   weight=0.5),
+    Keyword("خاک",  weight=0.5),
+    Keyword("هوا",  weight=0.5),
+    Keyword("سم",   weight=1.0, critical=True),
+    Keyword("آتش",  weight=1.0),
+]
+
+# کلمات بلک‌لیست — اگر در عنوان بود، خبر حذف می‌شود
+BLACKLIST: Final[list[str]] = [
+    "بورس", "سهام", "ارز", "دلار", "طلا", "بازار سرمایه",
+    "فوتبال", "والیبال", "بسکتبال", "ورزش", "لیگ",
+    "انتخابات", "مجلس", "نمایندگان", "رأی", "انتخاب",
+    "سریال", "فیلم", "سینما", "موسیقی", "کنسرت",
+    "مد", "فشن", "آرایش", "زیبایی",
+    "کریپتو", "بیت‌کوین", "رمزارز",
+    "تبلیغات", "آگهی", "فروش ویژه",
+    "دانلود", "هک", "بازی",
 ]
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# کلمات کلیدی وزن‌دار
+#  ۱۷. اعتبارسنجی در زمان import
 # ══════════════════════════════════════════════════════════════════════════════
-KEYWORDS: dict[str, int] = {
-    # ─── وزن ۵ ───────────────────────────────────────────────────────────────
-    "محیط زیست":           5,
-    "محیط‌زیست":           5,
-    "حفاظت محیط":          5,
-    "آلودگی":              5,
-    "بحران زیست‌محیطی":   5,
-    "فاجعه زیست‌محیطی":   5,
-    "انقراض":              5,
-    "یوزپلنگ":             5,
-    "دریاچه ارومیه":       5,
-    "بحران آب":            5,
-    "گرمایش زمین":         5,
-    "تغییر اقلیم":         5,
-    "جنگل‌زدایی":          5,
-    "تالاب":               5,
 
-    # ─── وزن ۴ ───────────────────────────────────────────────────────────────
-    "آلوده":               4,
-    "زیست‌بوم":            4,
-    "اکوسیستم":            4,
-    "تنوع زیستی":          4,
-    "حیات وحش":            4,
-    "منابع طبیعی":         4,
-    "آب زیرزمینی":         4,
-    "فرسایش خاک":          4,
-    "انرژی تجدیدپذیر":     4,
-    "توسعه پایدار":         4,
-    "گازهای گلخانه‌ای":    4,
-    "ریزگرد":              4,
-    "گرد و غبار":           4,
-    "آتش‌سوزی جنگل":       4,
-    "خشکسالی":             4,
-    "سیلاب":               4,
-    "پسماند":              4,
-    "فاضلاب":              4,
+_REQUIRED_SECRETS: Final[list[tuple[str, str]]] = [
+    ("GEMINI_API_KEY", GEMINI_API_KEY),
+]
 
-    # ─── وزن ۳ ───────────────────────────────────────────────────────────────
-    "جنگل":                3,
-    "مرتع":                3,
-    "دریاچه":              3,
-    "رودخانه":             3,
-    "آبخوان":              3,
-    "پلنگ":                3,
-    "گرگ":                 3,
-    "عقاب":                3,
-    "کرکس":                3,
-    "فلامینگو":            3,
-    "صید غیرمجاز":         3,
-    "شکار غیرمجاز":        3,
-    "قاچاق حیوانات":       3,
-    "بازیافت":             3,
-    "کربن":                3,
-    "دی‌اکسید کربن":       3,
-    "UNEP":                3,
-    "یونپ":                3,
-    "COP":                 3,
-    "پارک ملی":            3,
-    "منطقه حفاظت‌شده":     3,
-    "زیستگاه":             3,
-    "خورشیدی":             3,
-    "بادی":                3,
-    "ISO 14001":           3,
-    "ازن":                 3,
-
-    # ─── وزن ۲ ───────────────────────────────────────────────────────────────
-    "درخت":                2,
-    "دریا":                2,
-    "طبیعت":               2,
-    "اقلیم":               2,
-    "معدن":                2,
-    "پتروشیمی":            2,
-    "پرنده":               2,
-    "ماهی":                2,
-    "مرجان":               2,
-    "گونه":                2,
-    "آبیاری":              2,
-    "خاک":                 2,
-    "هوا":                 2,
-    "آب":                  2,
-    "سبز":                 2,
-    "پاک":                 2,
-
-    # ─── وزن ۱ ───────────────────────────────────────────────────────────────
-    "سازمان":              1,
-    "معاونت":              1,
-    "قانون":               1,
-    "مصوبه":               1,
-    "برنامه":              1,
-    "پایش":                1,
-    "رصد":                 1,
-    "ارزیابی":             1,
-    "مدیریت":              1,
-}
+_REQUIRED_CHANNEL_PAIRS: Final[list[tuple[str, str, str, str]]] = [
+    ("TELEGRAM_BOT_TOKEN", TELEGRAM_BOT_TOKEN,
+     "TELEGRAM_CHANNEL_ID", TELEGRAM_CHANNEL_ID),
+    ("BALE_BOT_TOKEN",    BALE_BOT_TOKEN,
+     "BALE_CHANNEL_ID",   BALE_CHANNEL_ID),
+]
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# امضای ربات
-# ══════════════════════════════════════════════════════════════════════════════
-BOT_SIGNATURE: str = (
-    "🌿 <b>سامانه پایش هوشمند اخبار محیط‌زیست</b>\n"
-    "🏛 روابط‌عمومی سازمان حفاظت محیط‌زیست ایران"
-)
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-# اعتبارسنجی هنگام import
-# ══════════════════════════════════════════════════════════════════════════════
 def _validate() -> None:
     """
-    بررسی مقادیر حیاتی هنگام import.
-    فقط WARNING می‌دهد — پروژه را متوقف نمی‌کند
-    تا در تست محلی بدون secrets هم کار کند.
+    اعتبارسنجی تنظیمات ضروری.
+    در صورت مشکل بحرانی: sys.exit(1).
+    در صورت مشکل هشداری: فقط log می‌زند.
     """
+    _ensure_dirs()
+    errors: list[str] = []
     warnings: list[str] = []
 
-    if not TELEGRAM_BOT_TOKEN and not BALE_BOT_TOKEN:
-        warnings.append("هیچ توکن ربات (تلگرام یا بله) تنظیم نشده — ارسال غیرفعال")
-
+    # کلید Gemini اجباری است
     if not GEMINI_API_KEY:
-        warnings.append("GEMINI_API_KEY تنظیم نشده — تحلیل AI غیرفعال")
+        errors.append("GEMINI_API_KEY تنظیم نشده است.")
 
-    if AI_MAX_PER_RUN > AI_MAX_PER_DAY:
+    # حداقل یک کانال ارسال باید کامل باشد
+    active_channels = 0
+    for tok_name, tok_val, cid_name, cid_val in _REQUIRED_CHANNEL_PAIRS:
+        if tok_val and cid_val:
+            active_channels += 1
+        elif tok_val and not cid_val:
+            warnings.append(f"{tok_name} تنظیم شده اما {cid_name} خالی است.")
+        elif cid_val and not tok_val:
+            warnings.append(f"{cid_name} تنظیم شده اما {tok_name} خالی است.")
+
+    if active_channels == 0:
         warnings.append(
-            f"AI_MAX_PER_RUN ({AI_MAX_PER_RUN}) > AI_MAX_PER_DAY ({AI_MAX_PER_DAY})"
+            "هیچ کانال ارسالی (تلگرام یا بله) به‌طور کامل تنظیم نشده است. "
+            "خبری ارسال نخواهد شد."
         )
 
-    if SCORE_THRESHOLD_DEDICATED > SCORE_THRESHOLD_GENERAL:
+    # مقادیر عددی معتبر
+    if AI_MAX_PER_DAY < AI_MAX_PER_RUN:
         warnings.append(
-            "SCORE_THRESHOLD_DEDICATED از SCORE_THRESHOLD_GENERAL بیشتر است — "
-            "منابع اختصاصی سخت‌تر فیلتر می‌شوند"
+            f"AI_MAX_PER_DAY ({AI_MAX_PER_DAY}) کمتر از "
+            f"AI_MAX_PER_RUN ({AI_MAX_PER_RUN}) است."
         )
 
+    # گزارش
     for w in warnings:
-        log.warning(f"⚠️  config: {w}")
+        logger.warning("⚠️  config: %s", w)
+
+    if errors:
+        for e in errors:
+            logger.critical("🔴 config: %s", e)
+        sys.exit(1)
 
 
 _validate()
