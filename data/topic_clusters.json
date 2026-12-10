@@ -1,6 +1,35 @@
 {
   "schema_version": "5.1",
-  "count": 0,
-  "saved_utc": "2026-12-10T09:09:09.051111+00:00",
-  "clusters": {}
+  "count": 2,
+  "saved_utc": "2026-12-10T09:35:31.859796+00:00",
+  "clusters": {
+    "cluster_001": {
+      "cluster_id": "cluster_001",
+      "label": "پسماند",
+      "keywords": [
+        "پسماند"
+      ],
+      "item_uids": [
+        "f93bfb64a1e73943"
+      ],
+      "created_utc": "2026-12-10T09:35:31.853590+00:00",
+      "last_seen_utc": "2026-12-10T09:35:31.853590+00:00",
+      "total_count": 1,
+      "status": "active"
+    },
+    "cluster_002": {
+      "cluster_id": "cluster_002",
+      "label": "زلزله",
+      "keywords": [
+        "زلزله"
+      ],
+      "item_uids": [
+        "f579865451df9bc8"
+      ],
+      "created_utc": "2026-12-10T09:35:31.855396+00:00",
+      "last_seen_utc": "2026-12-10T09:35:31.855396+00:00",
+      "total_count": 1,
+      "status": "active"
+    }
+  }
 }
