@@ -6,10 +6,11 @@ from __future__ import annotations
 import hashlib
 import time
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import List, Optional
 
 import feedparser
 import requests
+from bs4 import BeautifulSoup
 
 from src.config import (
     FEED_TIMEOUT_SECONDS,
@@ -31,25 +32,38 @@ except Exception:
 # ─── helpers ──────────────────────────────────────────────────────────────────
 
 def _make_uid(url: str, title: str) -> str:
-    """ساخت شناسه یکتا از URL و عنوان خبر."""
+    """ساخت شناسه یکتا از URL و عنوان."""
     raw = f"{url.strip()}::{title.strip()}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
 
 
-def _parse_datetime(entry: Any) -> Optional[datetime]:
+def _parse_dt(entry) -> Optional[datetime]:
     """استخراج زمان انتشار از entry فیدپارسر."""
     for attr in ("published_parsed", "updated_parsed", "created_parsed"):
         val = getattr(entry, attr, None)
         if val:
             try:
-                dt = datetime(*val[:6], tzinfo=timezone.utc)
-                return dt
+                return datetime(*val[:6], tzinfo=timezone.utc)
             except Exception:
                 pass
     return None
 
 
-def _entry_to_item(entry: Any, feed_name: str, lang: str) -> Optional[NewsItem]:
+def _clean_html(text: str) -> str:
+    """پاک‌سازی تگ‌های HTML."""
+    if not text:
+        return ""
+    try:
+        return BeautifulSoup(text, "lxml").get_text(separator=" ").strip()
+    except Exception:
+        return text
+
+
+def _entry_to_item(
+    entry,
+    feed_name: str,
+    lang: str,
+) -> Optional[NewsItem]:
     """تبدیل یک entry فیدپارسر به NewsItem."""
     try:
         title = getattr(entry, "title", "").strip()
@@ -58,36 +72,29 @@ def _entry_to_item(entry: Any, feed_name: str, lang: str) -> Optional[NewsItem]:
         if not title or not url:
             return None
 
-        # خلاصه خبر
+        # استخراج خلاصه
         summary = ""
-        if hasattr(entry, "summary"):
-            summary = entry.summary.strip()
-        elif hasattr(entry, "description"):
-            summary = entry.description.strip()
+        for attr in ("summary", "description", "content"):
+            raw = getattr(entry, attr, None)
+            if raw:
+                if isinstance(raw, list) and raw:
+                    raw = raw[0].get("value", "")
+                summary = _clean_html(str(raw))
+                if summary:
+                    break
 
-        # پاک‌سازی تگ‌های HTML از خلاصه
-        if summary:
-            try:
-                from bs4 import BeautifulSoup
-                summary = BeautifulSoup(summary, "lxml").get_text(separator=" ").strip()
-            except Exception:
-                pass
         # کوتاه‌کردن خلاصه
         if len(summary) > 500:
             summary = summary[:497] + "..."
 
-        uid          = _make_uid(url, title)
-        published_at = _parse_datetime(entry)
-        fetched_at   = _utcnow()
-
-        item = NewsItem(
-            uid=uid,
+        return NewsItem(
+            uid=_make_uid(url, title),
             title=title,
             url=url,
             source_name=feed_name,
             language=lang,
-            published_at=published_at,
-            fetched_at=fetched_at,
+            published_at=_parse_dt(entry),
+            fetched_at=_utcnow(),
             summary=summary,
             full_text="",
             keywords=[],
@@ -97,58 +104,54 @@ def _entry_to_item(entry: Any, feed_name: str, lang: str) -> Optional[NewsItem]:
             topics=[],
             ai_analyzed=False,
             sent_at=None,
+            keyword_score=0,
         )
-        item.keyword_score = 0
-        return item
-
     except Exception as e:
-        log.debug("خطا در تبدیل entry: %s", e)
+        log.debug("خطا در تبدیل entry به NewsItem: %s", e)
         return None
 
 
-# ─── single feed collector ────────────────────────────────────────────────────
+# ─── single feed ──────────────────────────────────────────────────────────────
 
 def _fetch_feed(feed_cfg: dict) -> dict:
     """
-    دریافت یک فید RSS و برگرداندن dict نتیجه.
+    دریافت یک فید RSS.
 
     Returns
     -------
     {
-        "feed_name": str,
-        "success":   bool,
-        "items":     List[NewsItem],
-        "error":     str,
-        "elapsed_ms": int,
+        feed_name  : str,
+        success    : bool,
+        items      : List[NewsItem],
+        error      : str,
+        elapsed_ms : int,
     }
     """
     feed_name = feed_cfg.get("name", "unknown")
-    url       = feed_cfg.get("url", "")
+    url       = feed_cfg.get("url",  "")
     lang      = feed_cfg.get("lang", "fa")
-
-    start = time.monotonic()
+    start     = time.monotonic()
 
     if not url:
         return {
             "feed_name":  feed_name,
             "success":    False,
             "items":      [],
-            "error":      "URL خالی است",
+            "error":      "URL خالی",
             "elapsed_ms": 0,
         }
 
     try:
-        # دریافت محتوای خام با requests (برای کنترل بهتر timeout و header)
         resp = requests.get(
             url,
             headers=HTTP_HEADERS,
             timeout=FEED_TIMEOUT_SECONDS,
             allow_redirects=True,
         )
-
         elapsed_ms = int((time.monotonic() - start) * 1000)
 
         if resp.status_code != 200:
+            log.warning("❌ %s | HTTP %s | %dms", feed_name, resp.status_code, elapsed_ms)
             return {
                 "feed_name":  feed_name,
                 "success":    False,
@@ -157,14 +160,13 @@ def _fetch_feed(feed_cfg: dict) -> dict:
                 "elapsed_ms": elapsed_ms,
             }
 
-        # پارس RSS با feedparser
-        parsed = feedparser.parse(resp.content)
-
+        parsed  = feedparser.parse(resp.content)
         entries = parsed.get("entries", [])
+
+        # اگر feedparser از محتوای خام چیزی پیدا نکرد، مستقیم از URL امتحان کن
         if not entries:
-            # گاهی feedparser مستقیم از URL بهتر کار می‌کند
-            parsed   = feedparser.parse(url)
-            entries  = parsed.get("entries", [])
+            parsed  = feedparser.parse(url)
+            entries = parsed.get("entries", [])
 
         items: List[NewsItem] = []
         for entry in entries[:MAX_ITEMS_PER_FEED]:
@@ -172,10 +174,7 @@ def _fetch_feed(feed_cfg: dict) -> dict:
             if item:
                 items.append(item)
 
-        log.info(
-            "✅ %s | %d خبر | %dms",
-            feed_name, len(items), elapsed_ms,
-        )
+        log.info("✅ %s | %d خبر | %dms", feed_name, len(items), elapsed_ms)
         return {
             "feed_name":  feed_name,
             "success":    True,
@@ -187,57 +186,37 @@ def _fetch_feed(feed_cfg: dict) -> dict:
     except requests.exceptions.Timeout:
         elapsed_ms = int((time.monotonic() - start) * 1000)
         log.warning("❌ %s | Timeout | %dms", feed_name, elapsed_ms)
-        return {
-            "feed_name":  feed_name,
-            "success":    False,
-            "items":      [],
-            "error":      "Timeout",
-            "elapsed_ms": elapsed_ms,
-        }
+        return {"feed_name": feed_name, "success": False, "items": [],
+                "error": "Timeout", "elapsed_ms": elapsed_ms}
 
     except requests.exceptions.SSLError as e:
         elapsed_ms = int((time.monotonic() - start) * 1000)
-        log.warning("❌ %s | SSL Error: %s | %dms", feed_name, e, elapsed_ms)
-        return {
-            "feed_name":  feed_name,
-            "success":    False,
-            "items":      [],
-            "error":      f"SSL: {e}",
-            "elapsed_ms": elapsed_ms,
-        }
+        log.warning("❌ %s | SSL: %s | %dms", feed_name, e, elapsed_ms)
+        return {"feed_name": feed_name, "success": False, "items": [],
+                "error": f"SSL: {e}", "elapsed_ms": elapsed_ms}
 
     except requests.exceptions.ConnectionError as e:
         elapsed_ms = int((time.monotonic() - start) * 1000)
-        log.warning("❌ %s | Connection Error: %s | %dms", feed_name, e, elapsed_ms)
-        return {
-            "feed_name":  feed_name,
-            "success":    False,
-            "items":      [],
-            "error":      f"Connection: {e}",
-            "elapsed_ms": elapsed_ms,
-        }
+        log.warning("❌ %s | Connection: %s | %dms", feed_name, e, elapsed_ms)
+        return {"feed_name": feed_name, "success": False, "items": [],
+                "error": f"Connection: {e}", "elapsed_ms": elapsed_ms}
 
     except Exception as e:
         elapsed_ms = int((time.monotonic() - start) * 1000)
-        log.warning("❌ %s | خطا: %s | %dms", feed_name, e, elapsed_ms)
-        return {
-            "feed_name":  feed_name,
-            "success":    False,
-            "items":      [],
-            "error":      str(e),
-            "elapsed_ms": elapsed_ms,
-        }
+        log.warning("❌ %s | %s | %dms", feed_name, e, elapsed_ms)
+        return {"feed_name": feed_name, "success": False, "items": [],
+                "error": str(e), "elapsed_ms": elapsed_ms}
 
 
-# ─── main collector ───────────────────────────────────────────────────────────
+# ─── main ─────────────────────────────────────────────────────────────────────
 
 def collect_all_feeds() -> List[dict]:
     """
-    جمع‌آوری از همه منابع تعریف‌شده در config.
+    جمع‌آوری از همه منابع config.
 
     Returns
     -------
-    List[dict] — هر dict نتیجه یک فید است (ساختار مطابق _fetch_feed)
+    List[dict] — هر dict نتیجه یک فید
     """
     all_feeds = get_all_feeds()
     log.info("تعداد منابع فعال: %d", len(all_feeds))
@@ -245,14 +224,12 @@ def collect_all_feeds() -> List[dict]:
 
     results: List[dict] = []
     for feed_cfg in all_feeds:
-        result = _fetch_feed(feed_cfg)
-        results.append(result)
+        results.append(_fetch_feed(feed_cfg))
 
-    successful = sum(1 for r in results if r["success"])
+    successful  = sum(1 for r in results if r["success"])
     total_items = sum(len(r["items"]) for r in results)
     log.info(
         "جمع‌آوری تمام شد: %d/%d منبع موفق | %d خبر",
         successful, len(all_feeds), total_items,
     )
-
     return results
