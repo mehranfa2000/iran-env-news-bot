@@ -1,212 +1,92 @@
-# src/archive.py
-# ECO INTELLIGENCE v5.1 — آرشیو گزارش‌های مدیریتی
-
-from __future__ import annotations
-
 import json
 import logging
-import os
 import shutil
-from typing import Any, Dict, List, Optional
+from pathlib import Path
+from typing import List, Dict, Any
+from src.config import DATA_DIR, ARCHIVE_MAX_REPORTS
+from src.utils import get_now
 
-from src.config import (
-    ARCHIVE_INDEX_FILE,
-    MORNING_DIR,
-    EVENING_DIR,
-    REPORTS_DIR,
-)
-from src.utils import _utcnow, now_shamsi
+logger = logging.getLogger("ECO-Intelligence")
 
-log = logging.getLogger("eco.pipeline.archive")
-
-
-# ══════════════════════════════════════════════════════════════════════
-#  توابع اصلی
-# ══════════════════════════════════════════════════════════════════════
-
-def archive_report(
-    pdf_path: Optional[str],
-    word_path: Optional[str],
-    session: str,
-    report_meta: Optional[Dict[str, Any]] = None,
-) -> Dict[str, Any]:
+class ArchiveManager:
     """
-    گزارش‌های تولیدشده را در آرشیو ثبت می‌کند.
-
-    Args:
-        pdf_path:    مسیر فایل PDF (یا None)
-        word_path:   مسیر فایل Word (یا None)
-        session:     "morning" | "evening"
-        report_meta: متادیتای اضافه (اختیاری)
-
-    Returns:
-        رکورد آرشیو ثبت‌شده
+    مدیریت فایل‌های گزارش و ایندکس آرشیو.
+    هر گزارش در پوشه مربوط به نوبت خود (صبح/عصر) ذخیره و در یک فایل JSON ثبت می‌شود.
     """
-    now     = _utcnow()
-    shamsi  = now_shamsi()
-    record: Dict[str, Any] = {
-        "id":          _make_id(session, now),
-        "session":     session,
-        "shamsi_date": shamsi,
-        "created_at":  now.isoformat(),
-        "pdf_path":    pdf_path,
-        "word_path":   word_path,
-        "pdf_exists":  pdf_path  is not None and os.path.exists(pdf_path),
-        "word_exists": word_path is not None and os.path.exists(word_path),
-        "pdf_size":    _file_size(pdf_path),
-        "word_size":   _file_size(word_path),
-    }
 
-    if report_meta:
-        record["meta"] = report_meta
+    def __init__(self):
+        self.base_dir = Path(DATA_DIR) / "reports"
+        self.index_path = Path(DATA_DIR) / "archive_index.json"
+        self._ensure_dirs()
 
-    # ثبت در ایندکس
-    _append_to_index(record)
+    def _ensure_dirs(self):
+        """ایجاد ساختار پوشه‌بندی آرشیو."""
+        (self.base_dir / "morning").mkdir(parents=True, exist_ok=True)
+        (self.base_dir / "evening").mkdir(parents=True, exist_ok=True)
 
-    log.info(
-        "آرشیو: session=%s | PDF=%s | Word=%s",
-        session,
-        "✅" if record["pdf_exists"]  else "❌",
-        "✅" if record["word_exists"] else "❌",
-    )
-    return record
-
-
-def get_archive_index(last_n: int = 30) -> List[Dict[str, Any]]:
-    """
-    آخرین N رکورد آرشیو را برمی‌گرداند.
-
-    Returns:
-        لیست رکوردها — نزولی (جدیدترین اول)
-    """
-    index = _load_index()
-    return list(reversed(index[-last_n:]))
-
-
-def get_latest_report(
-    session: Optional[str] = None,
-) -> Optional[Dict[str, Any]]:
-    """
-    آخرین گزارش آرشیوشده را برمی‌گرداند.
-
-    Args:
-        session: "morning" | "evening" | None (هر دو)
-    """
-    index = _load_index()
-    if not index:
-        return None
-
-    if session:
-        filtered = [r for r in index if r.get("session") == session]
-        return filtered[-1] if filtered else None
-
-    return index[-1]
-
-
-def cleanup_old_reports(keep_days: int = 30) -> int:
-    """
-    گزارش‌های قدیمی‌تر از keep_days روز را حذف می‌کند.
-
-    Returns:
-        تعداد فایل‌های حذف‌شده
-    """
-    from src.utils import _parse_dt, hours_ago
-
-    index   = _load_index()
-    cutoff  = keep_days * 24.0
-    removed = 0
-    kept    = []
-
-    for record in index:
-        created = _parse_dt(record.get("created_at"))
-        if created and hours_ago(created) > cutoff:
-            # حذف فایل‌های قدیمی
-            for path_key in ("pdf_path", "word_path"):
-                path = record.get(path_key)
-                if path and os.path.exists(path):
-                    try:
-                        os.remove(path)
-                        removed += 1
-                        log.debug("حذف شد: %s", path)
-                    except OSError as exc:
-                        log.warning("خطا در حذف %s: %s", path, exc)
-        else:
-            kept.append(record)
-
-    if removed:
-        _save_index(kept)
-        log.info("آرشیو cleanup: %d فایل حذف شد", removed)
-
-    return removed
-
-
-def get_archive_summary() -> Dict[str, Any]:
-    """خلاصه وضعیت آرشیو را برمی‌گرداند."""
-    index = _load_index()
-
-    morning_count = sum(1 for r in index if r.get("session") == "morning")
-    evening_count = sum(1 for r in index if r.get("session") == "evening")
-
-    total_pdf_size  = sum(r.get("pdf_size",  0) or 0 for r in index)
-    total_word_size = sum(r.get("word_size", 0) or 0 for r in index)
-
-    return {
-        "total_reports":   len(index),
-        "morning_reports": morning_count,
-        "evening_reports": evening_count,
-        "total_size_mb":   round((total_pdf_size + total_word_size) / 1024 / 1024, 2),
-        "latest":          index[-1] if index else None,
-    }
-
-
-# ══════════════════════════════════════════════════════════════════════
-#  توابع کمکی
-# ══════════════════════════════════════════════════════════════════════
-
-def _make_id(session: str, dt) -> str:
-    return f"{session}_{dt.strftime('%Y%m%d_%H%M%S')}"
-
-
-def _file_size(path: Optional[str]) -> int:
-    """سایز فایل به بایت — صفر اگر وجود نداشته باشد."""
-    if not path or not os.path.exists(path):
-        return 0
-    try:
-        return os.path.getsize(path)
-    except OSError:
-        return 0
-
-
-def _load_index() -> List[Dict[str, Any]]:
-    """ایندکس آرشیو را از فایل می‌خواند."""
-    if not os.path.exists(ARCHIVE_INDEX_FILE):
-        return []
-    try:
-        with open(ARCHIVE_INDEX_FILE, "r", encoding="utf-8") as fh:
-            data = json.load(fh)
-        return data if isinstance(data, list) else []
-    except (json.JSONDecodeError, OSError) as exc:
-        log.warning("خطا در خواندن آرشیو ایندکس: %s", exc)
+    def _load_index(self) -> List[Dict[str, Any]]:
+        """بارگذاری لیست گزارش‌های آرشیو شده."""
+        if self.index_path.exists():
+            try:
+                with open(self.index_path, "r", encoding="utf-8") as f:
+                    return json.load(f)
+            except Exception as e:
+                logger.error(f"Error loading archive index: {e}")
         return []
 
+    def _save_index(self, index_data: List[Dict[str, Any]]):
+        """ذخیره لیست بروز شده آرشیو."""
+        try:
+            with open(self.index_path, "w", encoding="utf-8") as f:
+                json.dump(index_data, f, ensure_ascii=False, indent=2)
+        except Exception as e:
+            logger.error(f"Error saving archive index: {e}")
 
-def _save_index(index: List[Dict[str, Any]]) -> None:
-    """ایندکس آرشیو را به فایل می‌نویسد."""
-    os.makedirs(os.path.dirname(ARCHIVE_INDEX_FILE), exist_ok=True)
-    tmp = ARCHIVE_INDEX_FILE + ".tmp"
-    try:
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(index, fh, ensure_ascii=False, indent=2)
-        os.replace(tmp, ARCHIVE_INDEX_FILE)
-    except OSError as exc:
-        log.error("خطا در ذخیره آرشیو ایندکس: %s", exc)
+    def add_to_archive(self, report_data: Any, pdf_path: str, word_path: str):
+        """
+        ثبت فایل‌های تولید شده در آرشیو و کپی آن‌ها به پوشه دائمی.
+        """
+        index = self._load_index()
+        
+        report_entry = {
+            "id": get_now().strftime("%Y%m%d_%H%M"),
+            "shamsi_date": report_data.shamsi_date,
+            "session": report_data.session,
+            "timestamp": report_data.generated_at,
+            "pdf_file": str(Path(pdf_path).name),
+            "word_file": str(Path(word_path).name),
+            "summary": report_data.ai_summary[:150] + "..."
+        }
 
+        # انتقال فایل‌ها به پوشه آرشیو بر اساس نوبت
+        dest_folder = self.base_dir / report_data.session
+        shutil.copy(pdf_path, dest_folder / report_entry["pdf_file"])
+        shutil.copy(word_path, dest_folder / report_entry["word_file"])
 
-def _append_to_index(record: Dict[str, Any]) -> None:
-    """یک رکورد جدید به ایندکس اضافه می‌کند."""
-    index = _load_index()
-    index.append(record)
-    # نگه‌داشتن آخرین ۳۶۵ رکورد
-    if len(index) > 365:
-        index = index[-365:]
-    _save_index(index)
+        index.append(report_entry)
+        
+        # رعایت سقف تعداد گزارش‌ها (چرخش آرشیو)
+        if len(index) > ARCHIVE_MAX_REPORTS:
+            old_report = index.pop(0)
+            self._delete_physical_files(old_report)
+
+        self._save_index(index)
+        logger.info(f"Report archived successfully for {report_data.shamsi_date}")
+
+    def _delete_physical_files(self, report_entry: Dict):
+        """حذف فیزیکی فایل‌های گزارش از روی دیسک."""
+        try:
+            session = report_entry["session"]
+            pdf = self.base_dir / session / report_entry["pdf_file"]
+            word = self.base_dir / session / report_entry["word_file"]
+            
+            if pdf.exists(): pdf.unlink()
+            if word.exists(): word.unlink()
+            logger.info(f"Old report files deleted: {report_entry['id']}")
+        except Exception as e:
+            logger.error(f"Error deleting old archive files: {e}")
+
+    def get_latest_reports(self, count: int = 5) -> List[Dict]:
+        """دریافت آخرین گزارش‌های ثبت شده."""
+        index = self._load_index()
+        return index[-count:][::-1]
