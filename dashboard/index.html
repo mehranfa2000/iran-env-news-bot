@@ -3,647 +3,668 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>داشبورد پایش رسانه‌ای — سازمان حفاظت محیط زیست</title>
+  <title>ECO Intelligence v5.1 — سازمان حفاظت محیط زیست ایران</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;900&display=swap" rel="stylesheet" />
   <style>
-    /* ═══════════════════════════════════════════
-       فونت و reset
-    ═══════════════════════════════════════════ */
-    @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;600;700&display=swap');
-
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
     :root {
-      --clr-primary:    #1a5276;
-      --clr-primary-lt: #2e86c1;
-      --clr-bg:         #f0f4f8;
-      --clr-card:       #ffffff;
-      --clr-border:     #d5e8f5;
-      --clr-text:       #1c2833;
-      --clr-muted:      #6c7a89;
-      --clr-ok:         #1e8449;
-      --clr-warn:       #d68910;
-      --clr-crit:       #c0392b;
-      --clr-morning:    #e8f6f3;
-      --clr-evening:    #fef9e7;
-      --radius:         10px;
-      --shadow:         0 2px 12px rgba(0,0,0,.08);
-      --font:           'Vazirmatn', Tahoma, sans-serif;
+      --green-dark:   #1a5c38;
+      --green-mid:    #2e8b57;
+      --green-light:  #5cb85c;
+      --gold:         #c8a94e;
+      --bg:           #f4f7f4;
+      --card:         #ffffff;
+      --text-main:    #1e2d1e;
+      --text-muted:   #5a6a5a;
+      --border:       #d4e6d4;
+      --danger:       #c0392b;
+      --warning:      #d4800a;
+      --info:         #1a6a9a;
+      --radius:       12px;
+      --shadow:       0 2px 16px rgba(0,0,0,0.08);
     }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
-      font-family: var(--font);
-      background:  var(--clr-bg);
-      color:       var(--clr-text);
-      min-height:  100vh;
-      padding:     0 0 48px;
+      font-family: 'Vazirmatn', Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text-main);
+      line-height: 1.8;
+      font-size: 15px;
     }
 
-    /* ═══════════════════════════════════════════
-       Header
-    ═══════════════════════════════════════════ */
+    /* ========== HEADER ========== */
     header {
-      background:    var(--clr-primary);
-      color:         #fff;
-      padding:       28px 24px 24px;
-      text-align:    center;
-      border-bottom: 4px solid var(--clr-primary-lt);
-    }
-    header h1  { font-size: 1.55rem; font-weight: 700; margin-bottom: 6px; }
-    header p   { font-size: .9rem;  opacity: .82; }
-    header .ts { font-size: .78rem; opacity: .7;  margin-top: 8px; direction: ltr; }
-
-    /* ═══════════════════════════════════════════
-       Layout
-    ═══════════════════════════════════════════ */
-    main {
-      max-width: 1100px;
-      margin:    0 auto;
-      padding:   28px 16px 0;
+      background: linear-gradient(135deg, var(--green-dark) 0%, var(--green-mid) 100%);
+      color: #fff;
+      padding: 28px 32px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.2);
     }
 
-    .grid-2 {
-      display:               grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap:                   20px;
+    header img {
+      width: 70px;
+      height: 70px;
+      border-radius: 50%;
+      border: 3px solid var(--gold);
+      object-fit: contain;
+      background: #fff;
+      padding: 4px;
     }
 
-    /* ═══════════════════════════════════════════
-       کارت عمومی
-    ═══════════════════════════════════════════ */
-    .card {
-      background:    var(--clr-card);
-      border-radius: var(--radius);
-      border:        1px solid var(--clr-border);
-      box-shadow:    var(--shadow);
-      padding:       20px 22px;
-      margin-bottom: 20px;
-    }
-    .card h2 {
-      font-size:     1.05rem;
-      font-weight:   600;
-      color:         var(--clr-primary);
-      margin-bottom: 14px;
-      padding-bottom:8px;
-      border-bottom: 2px solid var(--clr-border);
-      display:       flex;
-      align-items:   center;
-      gap:           8px;
+    .header-text h1 {
+      font-size: 1.5rem;
+      font-weight: 900;
+      letter-spacing: -0.5px;
     }
 
-    /* ═══════════════════════════════════════════
-       بج وضعیت
-    ═══════════════════════════════════════════ */
-    .badge {
-      display:       inline-block;
-      padding:       3px 10px;
+    .header-text p {
+      font-size: 0.9rem;
+      opacity: 0.85;
+      margin-top: 4px;
+    }
+
+    .version-badge {
+      margin-right: auto;
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.3);
+      color: #fff;
+      padding: 6px 14px;
       border-radius: 20px;
-      font-size:     .78rem;
-      font-weight:   600;
+      font-size: 0.8rem;
+      font-weight: 700;
     }
-    .badge-ok   { background: #d5f5e3; color: var(--clr-ok);   }
-    .badge-warn { background: #fdebd0; color: var(--clr-warn);  }
-    .badge-crit { background: #fadbd8; color: var(--clr-crit);  }
-    .badge-skip { background: #eaecee; color: var(--clr-muted); }
 
-    /* ═══════════════════════════════════════════
-       جدول وضعیت
-    ═══════════════════════════════════════════ */
-    table { width: 100%; border-collapse: collapse; font-size: .88rem; }
-    thead th {
-      background:  var(--clr-primary);
-      color:       #fff;
-      padding:     9px 12px;
-      font-weight: 600;
-      text-align:  right;
+    /* ========== STATUS BAR ========== */
+    .status-bar {
+      background: var(--green-dark);
+      color: rgba(255,255,255,0.8);
+      text-align: center;
+      padding: 8px;
+      font-size: 0.82rem;
+      letter-spacing: 0.3px;
     }
-    tbody tr:nth-child(even) { background: #f5f9fd; }
-    tbody td { padding: 9px 12px; border-bottom: 1px solid var(--clr-border); }
 
-    /* ═══════════════════════════════════════════
-       Stat box
-    ═══════════════════════════════════════════ */
-    .stat-row {
-      display:   flex;
-      flex-wrap: wrap;
-      gap:       12px;
-      margin:    4px 0;
-    }
-    .stat-box {
-      flex:          1 1 120px;
-      background:    var(--clr-bg);
-      border:        1px solid var(--clr-border);
-      border-radius: 8px;
-      padding:       12px 14px;
-      text-align:    center;
-    }
-    .stat-box .num  { font-size: 1.7rem; font-weight: 700; color: var(--clr-primary); }
-    .stat-box .lbl  { font-size: .75rem; color: var(--clr-muted); margin-top: 4px; }
+    .status-bar span { color: var(--gold); font-weight: 700; }
 
-    /* ═══════════════════════════════════════════
-       کارت گزارش
-    ═══════════════════════════════════════════ */
-    .report-card {
-      background:    var(--clr-morning);
-      border:        1px solid #a9dfbf;
-      border-radius: 8px;
-      padding:       14px 16px;
+    /* ========== MAIN LAYOUT ========== */
+    main {
+      max-width: 1200px;
+      margin: 32px auto;
+      padding: 0 20px;
+    }
+
+    .section-title {
+      font-size: 1.1rem;
+      font-weight: 800;
+      color: var(--green-dark);
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 3px solid var(--green-light);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* ========== STAT CARDS ========== */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 36px;
+    }
+
+    .stat-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 22px 20px;
+      box-shadow: var(--shadow);
+      border-top: 4px solid var(--green-light);
+      text-align: center;
+      transition: transform 0.2s;
+    }
+
+    .stat-card:hover { transform: translateY(-3px); }
+    .stat-card.danger { border-top-color: var(--danger); }
+    .stat-card.warning { border-top-color: var(--warning); }
+    .stat-card.info { border-top-color: var(--info); }
+    .stat-card.gold { border-top-color: var(--gold); }
+
+    .stat-number {
+      font-size: 2.4rem;
+      font-weight: 900;
+      color: var(--green-dark);
+      display: block;
+    }
+
+    .stat-label {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .stat-icon {
+      font-size: 1.8rem;
+      margin-bottom: 10px;
+      display: block;
+    }
+
+    /* ========== TWO COLUMN GRID ========== */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-bottom: 36px;
+    }
+
+    @media (max-width: 768px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+
+    /* ========== CARDS ========== */
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    /* ========== ARCHIVE TABLE ========== */
+    .archive-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    .archive-table th {
+      background: var(--green-dark);
+      color: #fff;
+      padding: 11px 16px;
+      text-align: right;
+      font-weight: 700;
+    }
+
+    .archive-table td {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .archive-table tr:hover td { background: #f0f8f0; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .badge-morning { background: #fff3cd; color: #856404; }
+    .badge-evening { background: #d1ecf1; color: #0c5460; }
+    .badge-ok { background: #d4edda; color: #155724; }
+    .badge-warn { background: #fff3cd; color: #856404; }
+    .badge-fail { background: #f8d7da; color: #721c24; }
+
+    /* ========== SOURCE HEALTH ========== */
+    .source-list { list-style: none; }
+
+    .source-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+
+    .source-item:last-child { border-bottom: none; }
+
+    .source-name { color: var(--text-main); font-weight: 500; }
+
+    .health-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-left: 8px;
+    }
+
+    .dot-green { background: #28a745; }
+    .dot-yellow { background: #ffc107; }
+    .dot-red { background: #dc3545; }
+
+    /* ========== TOPIC BARS ========== */
+    .topic-item {
+      margin-bottom: 14px;
+    }
+
+    .topic-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      margin-bottom: 5px;
+    }
+
+    .topic-bar-bg {
+      background: #e8f5e9;
+      border-radius: 20px;
+      height: 8px;
+      overflow: hidden;
+    }
+
+    .topic-bar-fill {
+      background: linear-gradient(to left, var(--green-light), var(--green-dark));
+      height: 100%;
+      border-radius: 20px;
+      transition: width 1s ease;
+    }
+
+    /* ========== TIMELINE ========== */
+    .timeline { list-style: none; }
+
+    .timeline-item {
+      position: relative;
+      padding: 0 24px 20px 0;
+      border-right: 2px solid var(--border);
+    }
+
+    .timeline-item::before {
+      content: '';
+      width: 12px;
+      height: 12px;
+      background: var(--green-mid);
+      border-radius: 50%;
+      position: absolute;
+      right: -7px;
+      top: 4px;
+    }
+
+    .timeline-time {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .timeline-text {
+      font-size: 0.88rem;
+      color: var(--text-main);
+    }
+
+    /* ========== LOADING / EMPTY STATES ========== */
+    .loading {
+      text-align: center;
+      padding: 40px;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 28px;
+      height: 28px;
+      border: 3px solid var(--border);
+      border-top-color: var(--green-mid);
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
       margin-bottom: 10px;
     }
-    .report-card.evening { background: var(--clr-evening); border-color: #f9e79f; }
-    .report-card h3      { font-size: .92rem; font-weight: 600; margin-bottom: 6px; }
-    .report-card p       { font-size: .82rem; color: var(--clr-muted); line-height: 1.6; }
 
-    /* ═══════════════════════════════════════════
-       Progress bar سهمیه
-    ═══════════════════════════════════════════ */
-    .progress-wrap { background: #e8edf2; border-radius: 20px; height: 14px; overflow: hidden; margin: 8px 0; }
-    .progress-bar  { height: 100%; border-radius: 20px; background: var(--clr-primary-lt); transition: width .4s; }
-    .progress-bar.warn { background: var(--clr-warn); }
-    .progress-bar.crit { background: var(--clr-crit); }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
-    /* ═══════════════════════════════════════════
-       Loading / Error
-    ═══════════════════════════════════════════ */
-    .loader {
-      text-align: center;
-      padding:    40px;
-      color:      var(--clr-muted);
-      font-size:  .9rem;
-    }
-    .error-msg {
-      color:         var(--clr-crit);
-      font-size:     .82rem;
-      padding:       10px;
-      background:    #fadbd8;
-      border-radius: 6px;
-      margin-top:    8px;
-    }
-
-    /* ═══════════════════════════════════════════
-       Footer
-    ═══════════════════════════════════════════ */
+    /* ========== FOOTER ========== */
     footer {
-      text-align:  center;
-      margin-top:  40px;
-      font-size:   .78rem;
-      color:       var(--clr-muted);
-      padding:     0 16px;
+      text-align: center;
+      padding: 28px;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      border-top: 1px solid var(--border);
+      margin-top: 48px;
     }
-    footer a { color: var(--clr-primary-lt); text-decoration: none; }
 
-    /* ═══════════════════════════════════════════
-       Responsive
-    ═══════════════════════════════════════════ */
-    @media (max-width: 600px) {
-      header h1    { font-size: 1.2rem; }
-      .stat-box    { flex: 1 1 90px; }
-      table        { font-size: .78rem; }
+    footer strong { color: var(--green-dark); }
+
+    /* ========== ALERT BANNER ========== */
+    .alert-banner {
+      background: #fff3cd;
+      border: 1px solid #ffc107;
+      border-radius: var(--radius);
+      padding: 14px 20px;
+      margin-bottom: 24px;
+      font-size: 0.9rem;
+      display: none;
     }
   </style>
 </head>
 <body>
 
-<!-- ══════════════════════════════════════════════════
-     HEADER
-══════════════════════════════════════════════════ -->
+<!-- HEADER -->
 <header>
-  <h1>🌿 سامانه پایش هوشمند رسانه‌ای</h1>
-  <p>سازمان حفاظت محیط زیست ایران — نسخه ۵.۱.۰</p>
-  <div class="ts" id="page-ts">در حال بارگذاری…</div>
+  <img src="assets/logo.png" alt="لوگوی سازمان حفاظت محیط زیست" onerror="this.style.display='none'" />
+  <div class="header-text">
+    <h1>سامانه پایش هوشمند رسانه‌ای</h1>
+    <p>سازمان حفاظت محیط زیست ایران — ECO Intelligence</p>
+  </div>
+  <div class="version-badge">v5.1.0</div>
 </header>
+
+<!-- STATUS BAR -->
+<div class="status-bar" id="statusBar">
+  در حال بارگذاری وضعیت سیستم...
+</div>
 
 <main>
 
-  <!-- ══════ وضعیت کلی ══════ -->
-  <div class="card">
-    <h2>🔍 وضعیت کلی سامانه</h2>
-    <div id="overall-status" class="loader">در حال خواندن داده‌ها…</div>
+  <!-- ALERT BANNER -->
+  <div class="alert-banner" id="alertBanner"></div>
+
+  <!-- STAT CARDS -->
+  <div class="stats-grid" id="statsGrid">
+    <div class="loading"><div class="spinner"></div><br/>در حال دریافت آمار...</div>
   </div>
 
-  <!-- ══════ آمار لحظه‌ای ══════ -->
-  <div class="card">
-    <h2>📊 آمار پایش</h2>
-    <div id="stats-boxes" class="loader">در حال بارگذاری…</div>
+  <!-- TWO COLUMN SECTION -->
+  <div class="two-col">
+    <!-- TOPIC TRENDS -->
+    <div class="card">
+      <div class="section-title">📊 موضوعات پرتکرار (۲۴ ساعت)</div>
+      <div id="topicsList"><div class="loading"><div class="spinner"></div></div></div>
+    </div>
+
+    <!-- RUN TIMELINE -->
+    <div class="card">
+      <div class="section-title">⚡ آخرین اجراهای سیستم</div>
+      <ul class="timeline" id="runTimeline">
+        <li class="loading"><div class="spinner"></div></li>
+      </ul>
+    </div>
   </div>
 
-  <div class="grid-2">
+  <!-- SOURCE HEALTH -->
+  <div class="card" style="margin-bottom:36px;">
+    <div class="section-title">🔗 وضعیت منابع خبری</div>
+    <ul class="source-list" id="sourceList">
+      <li class="loading"><div class="spinner"></div></li>
+    </ul>
+  </div>
 
-    <!-- ══════ آخرین گزارشات ══════ -->
-    <div class="card">
-      <h2>📂 آخرین گزارش‌های مدیریتی</h2>
-      <div id="reports-list" class="loader">در حال بارگذاری…</div>
+  <!-- ARCHIVE TABLE -->
+  <div class="card" style="margin-bottom:36px;">
+    <div class="section-title">🗂️ آرشیو گزارش‌های مدیریتی</div>
+    <div id="archiveContainer">
+      <div class="loading"><div class="spinner"></div><br/>در حال بارگذاری آرشیو...</div>
     </div>
-
-    <!-- ══════ سلامت منابع ══════ -->
-    <div class="card">
-      <h2>📡 وضعیت منابع خبری</h2>
-      <div id="sources-status" class="loader">در حال بارگذاری…</div>
-    </div>
-
-  </div><!-- /grid-2 -->
-
-  <div class="grid-2">
-
-    <!-- ══════ سهمیه AI ══════ -->
-    <div class="card">
-      <h2>🤖 سهمیه هوش مصنوعی</h2>
-      <div id="ai-quota" class="loader">در حال بارگذاری…</div>
-    </div>
-
-    <!-- ══════ موضوعات trending ══════ -->
-    <div class="card">
-      <h2>🔥 موضوعات داغ</h2>
-      <div id="topics-list" class="loader">در حال بارگذاری…</div>
-    </div>
-
-  </div><!-- /grid-2 -->
-
-  <!-- ══════ جدول اخبار بحرانی ══════ -->
-  <div class="card">
-    <h2>🚨 اخبار بحرانی اخیر</h2>
-    <div id="critical-news" class="loader">در حال بارگذاری…</div>
   </div>
 
 </main>
 
 <footer>
-  <p>
-    داده‌ها از مخزن GitHub بارگذاری می‌شوند &mdash;
-    آخرین به‌روزرسانی: <span id="footer-ts">—</span>
-    &nbsp;|&nbsp;
-    <a href="https://github.com" target="_blank">مخزن کد</a>
-  </p>
+  <strong>ECO Intelligence v5.1.0</strong> — سامانه پایش هوشمند رسانه‌ای
+  سازمان حفاظت محیط زیست ایران<br/>
+  آذر ۱۴۰۵ — بروزرسانی خودکار هر ساعت از طریق GitHub Actions
 </footer>
 
-<!-- ══════════════════════════════════════════════════
-     JAVASCRIPT
-══════════════════════════════════════════════════ -->
 <script>
-"use strict";
+  // ======= کمک‌کننده‌ها =======
+  const $ = id => document.getElementById(id);
 
-/* ─── ابزارهای پایه ───────────────────────────────── */
-
-const $ = id => document.getElementById(id);
-
-function escHtml(s) {
-  if (s == null) return "—";
-  return String(s)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
-
-function badge(status) {
-  const map = {
-    ok:       ["badge-ok",   "✅ سالم"],
-    warn:     ["badge-warn", "⚠️ هشدار"],
-    critical: ["badge-crit", "🔴 بحرانی"],
-    skip:     ["badge-skip", "⏭ رد شد"],
-  };
-  const [cls, lbl] = map[status] || ["badge-skip", status];
-  return `<span class="badge ${cls}">${lbl}</span>`;
-}
-
-function fa(n) {
-  if (n == null || n === "" || n === undefined) return "—";
-  return String(n).replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]);
-}
-
-function fetchJson(url) {
-  return fetch(url + "?_=" + Date.now())
-    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
-}
-
-function errBox(msg) {
-  return `<div class="error-msg">⚠️ ${escHtml(msg)}</div>`;
-}
-
-/* ─── تبدیل زمان UTC به شمسی ─────────────────────── */
-function isoToTehranStr(iso) {
-  if (!iso) return "—";
-  try {
-    const d = new Date(iso);
-    return d.toLocaleString("fa-IR", { timeZone: "Asia/Tehran" });
-  } catch { return iso; }
-}
-
-/* ─── timestamp صفحه ─────────────────────────────── */
-function setPageTs() {
-  const now = new Date().toLocaleString("fa-IR", { timeZone: "Asia/Tehran" });
-  $("page-ts").textContent = "بارگذاری: " + now;
-  $("footer-ts").textContent = now;
-}
-
-/* ══════════════════════════════════════════════════
-   بارگذاری و رندر هر بخش
-══════════════════════════════════════════════════ */
-
-/* ─── ۱. وضعیت کلی از run_stats.json ────────────── */
-async function loadOverallStatus() {
-  const el = $("overall-status");
-  try {
-    const data = await fetchJson("data/run_stats.json");
-    const runs = data.runs || [];
-    const last = runs[runs.length - 1] || {};
-
-    const statusIcon =
-      last.status === "success" ? "✅" :
-      last.status === "partial" ? "⚠️" :
-      last.status === "failed"  ? "🔴" : "❓";
-
-    const statusLabel =
-      last.status === "success" ? "موفق" :
-      last.status === "partial" ? "جزئی" :
-      last.status === "failed"  ? "ناموفق" : last.status || "نامشخص";
-
-    el.innerHTML = `
-      <table>
-        <thead>
-          <tr>
-            <th>وضعیت آخرین اجرا</th>
-            <th>زمان اجرا (تهران)</th>
-            <th>مدت (ثانیه)</th>
-            <th>خبر جدید</th>
-            <th>ارسال موفق</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>${statusIcon} ${escHtml(statusLabel)}</td>
-            <td>${isoToTehranStr(last.finished_utc)}</td>
-            <td>${fa(last.duration_seconds)}</td>
-            <td>${fa(last.articles_new)}</td>
-            <td>${fa(last.sent_ok)}</td>
-          </tr>
-        </tbody>
-      </table>
-      ${last.error_message ? `<div class="error-msg">خطا: ${escHtml(last.error_message)}</div>` : ""}
-    `;
-  } catch (e) {
-    el.innerHTML = errBox("فایل run_stats.json یافت نشد: " + e.message);
+  function toPersianNum(n) {
+    return String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
   }
-}
 
-/* ─── ۲. آمار کلی از news.json ───────────────────── */
-async function loadStats() {
-  const el = $("stats-boxes");
-  try {
-    const data = await fetchJson("data/news.json");
-    const items = data.items || [];
-    const total    = items.length;
-    const critical = items.filter(i => i.is_critical_news).length;
-    const negative = items.filter(i => i.sentiment === "negative").length;
-    const positive = items.filter(i => i.sentiment === "positive").length;
-    const org      = items.filter(i => i.related_to_org).length;
-    const sent     = items.filter(i => i.sent_ok).length;
+  function relativeTime(isoStr) {
+    try {
+      const diff = Math.floor((Date.now() - new Date(isoStr).getTime()) / 1000);
+      if (diff < 60) return `${toPersianNum(diff)} ثانیه پیش`;
+      if (diff < 3600) return `${toPersianNum(Math.floor(diff/60))} دقیقه پیش`;
+      if (diff < 86400) return `${toPersianNum(Math.floor(diff/3600))} ساعت پیش`;
+      return `${toPersianNum(Math.floor(diff/86400))} روز پیش`;
+    } catch { return "---"; }
+  }
 
-    el.innerHTML = `
-      <div class="stat-row">
-        <div class="stat-box"><div class="num">${fa(total)}</div><div class="lbl">کل اخبار ذخیره‌شده</div></div>
-        <div class="stat-box"><div class="num" style="color:var(--clr-crit)">${fa(critical)}</div><div class="lbl">بحرانی</div></div>
-        <div class="stat-box"><div class="num" style="color:var(--clr-warn)">${fa(negative)}</div><div class="lbl">منفی</div></div>
-        <div class="stat-box"><div class="num" style="color:var(--clr-ok)">${fa(positive)}</div><div class="lbl">مثبت</div></div>
-        <div class="stat-box"><div class="num" style="color:var(--clr-primary)">${fa(org)}</div><div class="lbl">مرتبط با سازمان</div></div>
-        <div class="stat-box"><div class="num">${fa(sent)}</div><div class="lbl">ارسال‌شده</div></div>
+  async function loadJSON(path) {
+    try {
+      const r = await fetch(path + "?t=" + Date.now());
+      if (!r.ok) return null;
+      return await r.json();
+    } catch { return null; }
+  }
+
+  // ======= بارگذاری Run Stats =======
+  async function loadRunStats() {
+    const data = await loadJSON("data/run_stats.json");
+    if (!data) return [];
+    if (Array.isArray(data)) return data;
+    if (data.runs && Array.isArray(data.runs)) return data.runs;
+    return [];
+  }
+
+  // ======= بروزرسانی Status Bar =======
+  async function updateStatusBar(runs) {
+    const bar = $("statusBar");
+    if (!runs || runs.length === 0) {
+      bar.innerHTML = "⚠️ هنوز هیچ اجرایی ثبت نشده است";
+      return;
+    }
+    const last = runs[runs.length - 1];
+    const statusIcon = last.status === "SUCCESS" ? "🟢" : last.status === "FAILED" ? "🔴" : "🟡";
+    bar.innerHTML = `${statusIcon} آخرین اجرا: <span>${relativeTime(last.started_at)}</span> &nbsp;|&nbsp; اخبار جدید: <span>${toPersianNum(last.articles_new || 0)}</span> &nbsp;|&nbsp; ارسال شده: <span>${toPersianNum(last.articles_sent || 0)}</span> &nbsp;|&nbsp; وضعیت: <span>${last.status}</span>`;
+  }
+
+  // ======= رندر Stat Cards =======
+  function renderStats(runs, sourceHealth) {
+    const grid = $("statsGrid");
+    const last = runs && runs.length > 0 ? runs[runs.length - 1] : null;
+
+    const totalNews = last ? (last.articles_fetched || 0) : 0;
+    const newItems  = last ? (last.articles_new    || 0) : 0;
+    const analyzed  = last ? (last.articles_analyzed || 0) : 0;
+    const sent      = last ? (last.articles_sent   || 0) : 0;
+
+    let activeSrc = 0, totalSrc = 0;
+    if (sourceHealth) {
+      const vals = Object.values(sourceHealth);
+      totalSrc = vals.length;
+      activeSrc = vals.filter(v => {
+        if (typeof v === 'object' && v !== null) return !v.failing;
+        return true;
+      }).length;
+    }
+
+    grid.innerHTML = `
+      <div class="stat-card">
+        <span class="stat-icon">📰</span>
+        <span class="stat-number">${toPersianNum(totalNews)}</span>
+        <div class="stat-label">خبر جمع‌آوری شده (آخرین اجرا)</div>
+      </div>
+      <div class="stat-card info">
+        <span class="stat-icon">🆕</span>
+        <span class="stat-number">${toPersianNum(newItems)}</span>
+        <div class="stat-label">خبر جدید (پس از حذف تکراری)</div>
+      </div>
+      <div class="stat-card gold">
+        <span class="stat-icon">🤖</span>
+        <span class="stat-number">${toPersianNum(analyzed)}</span>
+        <div class="stat-label">تحلیل هوشمند AI</div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-icon">📤</span>
+        <span class="stat-number">${toPersianNum(sent)}</span>
+        <div class="stat-label">ارسال به تلگرام</div>
+      </div>
+      <div class="stat-card ${activeSrc / Math.max(totalSrc,1) < 0.5 ? 'danger' : ''}">
+        <span class="stat-icon">🔗</span>
+        <span class="stat-number">${toPersianNum(activeSrc)}/${toPersianNum(totalSrc)}</span>
+        <div class="stat-label">منابع فعال</div>
+      </div>
+      <div class="stat-card warning">
+        <span class="stat-icon">📅</span>
+        <span class="stat-number">${toPersianNum(runs ? runs.length : 0)}</span>
+        <div class="stat-label">مجموع اجراهای ثبت‌شده</div>
       </div>
     `;
-  } catch (e) {
-    el.innerHTML = errBox("فایل news.json یافت نشد: " + e.message);
   }
-}
 
-/* ─── ۳. آخرین گزارش‌ها از archive_index.json ────── */
-async function loadReports() {
-  const el = $("reports-list");
-  try {
-    const data    = await fetchJson("data/reports/archive_index.json");
-    const entries = (data.entries || []).slice(-6).reverse();
-
-    if (!entries.length) {
-      el.innerHTML = "<p style='color:var(--clr-muted)'>هنوز گزارشی تولید نشده.</p>";
+  // ======= رندر Topics =======
+  async function renderTopics() {
+    const data = await loadJSON("data/topic_clusters.json");
+    const container = $("topicsList");
+    if (!data || !data.topics) {
+      container.innerHTML = '<p style="color:var(--text-muted);font-size:.88rem;">داده‌ای موجود نیست.</p>';
       return;
     }
 
-    el.innerHTML = entries.map(e => {
-      const isMorning = e.session === "morning";
-      const cls       = isMorning ? "" : "evening";
-      const icon      = isMorning ? "🌅" : "🌆";
-      const sessionFa = isMorning ? "صبح" : "عصر";
-      const aiIcon    = e.ai_used ? "🤖" : "📝";
-      const files     = [];
-      if (e.pdf_exists)  files.push("PDF");
-      if (e.docx_exists) files.push("Word");
+    const topics = Object.entries(data.topics)
+      .map(([name, info]) => ({ name, count: info.count || 0 }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 8);
 
-      return `
-        <div class="report-card ${cls}">
-          <h3>${icon} ${escHtml(e.shamsi_date)} — گزارش ${sessionFa} ${aiIcon}</h3>
-          <p>
-            📰 اخبار: ${fa(e.total_news)} |
-            🚨 بحرانی: ${fa(e.critical_news)} |
-            📉 منفی: ${fa(e.negative_news)}<br>
-            📎 فایل: ${files.join("، ") || "ندارد"} |
-            🕐 ${isoToTehranStr(e.generated_utc)}
-          </p>
+    if (topics.length === 0) {
+      container.innerHTML = '<p style="color:var(--text-muted)">هنوز موضوعی ثبت نشده.</p>';
+      return;
+    }
+
+    const maxCount = topics[0].count || 1;
+    container.innerHTML = topics.map(t => `
+      <div class="topic-item">
+        <div class="topic-header">
+          <span>${t.name}</span>
+          <span style="color:var(--text-muted)">${toPersianNum(t.count)} خبر</span>
         </div>
+        <div class="topic-bar-bg">
+          <div class="topic-bar-fill" style="width:${Math.round(t.count/maxCount*100)}%"></div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // ======= رندر Timeline =======
+  function renderTimeline(runs) {
+    const ul = $("runTimeline");
+    if (!runs || runs.length === 0) {
+      ul.innerHTML = '<li class="loading">هیچ اجرایی یافت نشد.</li>';
+      return;
+    }
+
+    const last5 = runs.slice(-5).reverse();
+    ul.innerHTML = last5.map(r => {
+      const icon = r.status === "SUCCESS" ? "✅" : r.status === "FAILED" ? "❌" : "⚠️";
+      return `
+        <li class="timeline-item">
+          <div class="timeline-time">${relativeTime(r.started_at)}</div>
+          <div class="timeline-text">
+            ${icon} <strong>${r.status}</strong> — 
+            جدید: ${toPersianNum(r.articles_new || 0)} | 
+            ارسال: ${toPersianNum(r.articles_sent || 0)} | 
+            ${toPersianNum(r.duration_seconds || 0)} ثانیه
+          </div>
+        </li>
       `;
-    }).join("");
-
-  } catch (e) {
-    el.innerHTML = errBox("فایل archive_index.json یافت نشد: " + e.message);
+    }).join('');
   }
-}
 
-/* ─── ۴. سلامت منابع از source_health.json ───────── */
-async function loadSources() {
-  const el = $("sources-status");
-  try {
-    const data    = await fetchJson("data/source_health.json");
-    const sources = data.sources || {};
-    const all     = Object.values(sources);
-
-    const counts = { healthy: 0, degraded: 0, down: 0, unknown: 0 };
-    all.forEach(s => { counts[s.status] = (counts[s.status] || 0) + 1; });
-
-    const down     = all.filter(s => s.status === "down");
-    const degraded = all.filter(s => s.status === "degraded");
-
-    el.innerHTML = `
-      <div class="stat-row" style="margin-bottom:12px">
-        <div class="stat-box"><div class="num" style="color:var(--clr-ok)">${fa(counts.healthy)}</div><div class="lbl">سالم ✅</div></div>
-        <div class="stat-box"><div class="num" style="color:var(--clr-warn)">${fa(counts.degraded)}</div><div class="lbl">اختلال ⚠️</div></div>
-        <div class="stat-box"><div class="num" style="color:var(--clr-crit)">${fa(counts.down)}</div><div class="lbl">قطع 🔴</div></div>
-      </div>
-      ${down.length ? `<p style="font-size:.82rem;color:var(--clr-crit);margin-bottom:6px">🔴 قطع‌شده: ${down.map(s => escHtml(s.name)).join("، ")}</p>` : ""}
-      ${degraded.length ? `<p style="font-size:.82rem;color:var(--clr-warn)">⚠️ با اختلال: ${degraded.map(s => escHtml(s.name)).join("، ")}</p>` : ""}
-      ${!down.length && !degraded.length ? `<p style="color:var(--clr-ok);font-size:.88rem">✅ همه منابع سالم هستند.</p>` : ""}
-    `;
-  } catch (e) {
-    el.innerHTML = errBox("فایل source_health.json یافت نشد: " + e.message);
-  }
-}
-
-/* ─── ۵. سهمیه AI از usage.json ──────────────────── */
-async function loadQuota() {
-  const el = $("ai-quota");
-  try {
-    const data  = await fetchJson("data/usage.json");
-    const max   = 30;
-
-    // آخرین bucket (شمسی امروز)
-    const buckets = data.buckets || {};
-    const keys    = Object.keys(buckets).sort();
-    const todayKey = keys[keys.length - 1];
-    const today    = todayKey ? buckets[todayKey] : {};
-
-    const calls    = today.calls_success || 0;
-    const remaining = Math.max(0, max - calls);
-    const pct      = Math.round((remaining / max) * 100);
-    const barCls   = pct <= 10 ? "crit" : pct <= 25 ? "warn" : "";
-
-    el.innerHTML = `
-      <p style="font-size:.88rem;margin-bottom:6px">
-        🔋 باقی‌مانده: <strong>${fa(remaining)}</strong> از <strong>${fa(max)}</strong>
-      </p>
-      <div class="progress-wrap">
-        <div class="progress-bar ${barCls}" style="width:${pct}%"></div>
-      </div>
-      <p style="font-size:.78rem;color:var(--clr-muted);margin-top:6px">${fa(pct)}٪ باقی مانده</p>
-      <hr style="border:none;border-top:1px solid var(--clr-border);margin:10px 0"/>
-      <p style="font-size:.82rem">
-        📅 امروز: ${fa(calls)} فراخوانی |
-        💰 هزینه: $${((today.tokens_in || 0) * 0.10 / 1_000_000 + (today.tokens_out || 0) * 0.40 / 1_000_000).toFixed(4)}
-      </p>
-    `;
-  } catch (e) {
-    el.innerHTML = errBox("فایل usage.json یافت نشد: " + e.message);
-  }
-}
-
-/* ─── ۶. موضوعات از topic_clusters.json ──────────── */
-async function loadTopics() {
-  const el = $("topics-list");
-  try {
-    const data     = await fetchJson("data/topic_clusters.json");
-    const clusters = data.clusters || [];
-    const active   = clusters
-      .filter(c => c.status === "active" || c.status === "trending")
-      .sort((a, b) => (b.total_count || 0) - (a.total_count || 0))
-      .slice(0, 8);
-
-    if (!active.length) {
-      el.innerHTML = "<p style='color:var(--clr-muted)'>موضوع فعالی ثبت نشده.</p>";
+  // ======= رندر Source Health =======
+  async function renderSources() {
+    const data = await loadJSON("data/source_health.json");
+    const ul = $("sourceList");
+    if (!data || Object.keys(data).length === 0) {
+      ul.innerHTML = '<li class="loading">وضعیت منابع هنوز دریافت نشده.</li>';
       return;
     }
 
-    el.innerHTML = `
-      <table>
-        <thead>
-          <tr><th>موضوع</th><th>وضعیت</th><th>تعداد</th></tr>
-        </thead>
-        <tbody>
-          ${active.map(c => {
-            const icon = c.status === "trending" ? "🔥" : "📌";
-            const stBadge = c.status === "trending"
-              ? `<span class="badge badge-crit">Trending</span>`
-              : `<span class="badge badge-ok">Active</span>`;
-            return `<tr>
-              <td>${icon} ${escHtml(c.label)}</td>
-              <td>${stBadge}</td>
-              <td>${fa(c.total_count)}</td>
-            </tr>`;
-          }).join("")}
-        </tbody>
-      </table>
-    `;
-  } catch (e) {
-    el.innerHTML = errBox("فایل topic_clusters.json یافت نشد: " + e.message);
+    const entries = Object.entries(data).slice(0, 20);
+    ul.innerHTML = entries.map(([name, info]) => {
+      let dotClass = 'dot-green';
+      let statusText = 'فعال';
+      if (typeof info === 'object' && info !== null) {
+        if (info.failing || info.consecutive_fails > 2) {
+          dotClass = 'dot-red'; statusText = 'ناموفق';
+        } else if (info.consecutive_fails > 0) {
+          dotClass = 'dot-yellow'; statusText = 'ناپایدار';
+        }
+      }
+      return `
+        <li class="source-item">
+          <span class="source-name">
+            <span class="health-dot ${dotClass}"></span>
+            ${name}
+          </span>
+          <span class="badge ${dotClass==='dot-green'?'badge-ok':dotClass==='dot-yellow'?'badge-warn':'badge-fail'}">
+            ${statusText}
+          </span>
+        </li>
+      `;
+    }).join('');
   }
-}
 
-/* ─── ۷. اخبار بحرانی از news.json ───────────────── */
-async function loadCriticalNews() {
-  const el = $("critical-news");
-  try {
-    const data  = await fetchJson("data/news.json");
-    const items = (data.items || [])
-      .filter(i => i.is_critical_news)
-      .sort((a, b) => new Date(b.published_dt || 0) - new Date(a.published_dt || 0))
-      .slice(0, 8);
+  // ======= رندر Archive Table =======
+  async function renderArchive() {
+    const data = await loadJSON("data/archive_index.json");
+    const container = $("archiveContainer");
 
-    if (!items.length) {
-      el.innerHTML = "<p style='color:var(--clr-ok)'>✅ هیچ خبر بحرانی در ذخیره‌گاه وجود ندارد.</p>";
+    if (!data || !Array.isArray(data) || data.length === 0) {
+      container.innerHTML = '<p style="color:var(--text-muted);padding:20px 0;">هیچ گزارشی در آرشیو ثبت نشده است.</p>';
       return;
     }
 
-    el.innerHTML = `
-      <table>
-        <thead>
-          <tr>
-            <th>عنوان</th>
-            <th>منبع</th>
-            <th>احساس</th>
-            <th>اولویت</th>
-            <th>زمان (تهران)</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${items.map(i => {
-            const sentIcon =
-              i.sentiment === "positive" ? "😊" :
-              i.sentiment === "negative" ? "😟" : "😐";
-            const priIcon =
-              i.priority === "high"     ? "🔴" :
-              i.priority === "medium"   ? "🟠" : "🟢";
-            const title = i.title || "";
-            const short = title.length > 55 ? title.slice(0, 55) + "…" : title;
-            return `<tr>
-              <td><a href="${escHtml(i.link)}" target="_blank" style="color:var(--clr-primary-lt);text-decoration:none">${escHtml(short)}</a></td>
-              <td>${escHtml(i.source_name || "")}</td>
-              <td>${sentIcon}</td>
-              <td>${priIcon}</td>
-              <td style="direction:ltr;font-size:.78rem">${isoToTehranStr(i.published_dt)}</td>
-            </tr>`;
-          }).join("")}
-        </tbody>
-      </table>
+    const rows = [...data].reverse().slice(0, 20).map(r => `
+      <tr>
+        <td>${r.shamsi_date || '---'}</td>
+        <td>
+          <span class="badge ${r.session === 'morning' ? 'badge-morning' : 'badge-evening'}">
+            ${r.session === 'morning' ? '🌅 صبح' : '🌆 عصر'}
+          </span>
+        </td>
+        <td style="font-size:.82rem;max-width:300px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">
+          ${r.summary || '---'}
+        </td>
+        <td>
+          <span class="badge badge-ok">📁 آرشیو</span>
+        </td>
+        <td style="font-size:.78rem;color:var(--text-muted)">${relativeTime(r.timestamp)}</td>
+      </tr>
+    `).join('');
+
+    container.innerHTML = `
+      <div style="overflow-x:auto">
+        <table class="archive-table">
+          <thead>
+            <tr>
+              <th>تاریخ</th>
+              <th>نوبت</th>
+              <th>خلاصه</th>
+              <th>وضعیت</th>
+              <th>زمان</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
     `;
-  } catch (e) {
-    el.innerHTML = errBox("فایل news.json یافت نشد: " + e.message);
   }
-}
 
-/* ══════════════════════════════════════════════════
-   اجرای اصلی
-══════════════════════════════════════════════════ */
-document.addEventListener("DOMContentLoaded", () => {
-  setPageTs();
-
-  // بارگذاری موازی همه بخش‌ها
-  Promise.allSettled([
-    loadOverallStatus(),
-    loadStats(),
-    loadReports(),
-    loadSources(),
-    loadQuota(),
-    loadTopics(),
-    loadCriticalNews(),
-  ]);
-
-  // به‌روزرسانی خودکار هر ۵ دقیقه
-  setInterval(() => {
-    setPageTs();
-    Promise.allSettled([
-      loadOverallStatus(),
-      loadStats(),
-      loadReports(),
-      loadSources(),
-      loadQuota(),
-      loadTopics(),
-      loadCriticalNews(),
+  // ======= نقطه ورود اصلی =======
+  async function init() {
+    const [runs, sourceHealth] = await Promise.all([
+      loadRunStats(),
+      loadJSON("data/source_health.json")
     ]);
-  }, 5 * 60 * 1000);
-});
-</script>
 
+    updateStatusBar(runs);
+    renderStats(runs, sourceHealth);
+    renderTimeline(runs);
+    renderSources();
+    renderTopics();
+    renderArchive();
+  }
+
+  init();
+
+  // بروزرسانی خودکار هر ۵ دقیقه
+  setInterval(init, 5 * 60 * 1000);
+</script>
 </body>
 </html>
