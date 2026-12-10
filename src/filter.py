@@ -21,21 +21,23 @@ except Exception:
     log = logging.getLogger(__name__)
 
 
-# ─── keyword scoring ──────────────────────────────────────────────────────────
+# ─── compile patterns once ────────────────────────────────────────────────────
 
-def _build_pattern(keywords: list[str]) -> re.Pattern:
-    """ساخت regex از لیست کلیدواژه‌ها — case-insensitive."""
+def _build_pattern(keywords: List[str]) -> re.Pattern:
+    """ساخت regex از لیست کلیدواژه — طولانی‌ترها اول (greedy match)."""
     escaped = [re.escape(kw) for kw in sorted(keywords, key=len, reverse=True)]
     return re.compile("|".join(escaped), re.IGNORECASE)
 
 
-_PATTERN_FA = _build_pattern(KEYWORDS_FA)
-_PATTERN_EN = _build_pattern(KEYWORDS_EN)
+_PATTERN_FA: re.Pattern = _build_pattern(KEYWORDS_FA)
+_PATTERN_EN: re.Pattern = _build_pattern(KEYWORDS_EN)
 
+
+# ─── scoring ──────────────────────────────────────────────────────────────────
 
 def _score_item(item: NewsItem) -> Tuple[int, List[str]]:
     """
-    محاسبه امتیاز کلیدواژه برای یک خبر.
+    محاسبه امتیاز کلیدواژه.
 
     Returns
     -------
@@ -52,39 +54,32 @@ def _score_item(item: NewsItem) -> Tuple[int, List[str]]:
 
     matched: set[str] = set()
 
-    # کلیدواژه‌های فارسی
     for m in _PATTERN_FA.finditer(text):
         matched.add(m.group(0).strip())
 
-    # کلیدواژه‌های انگلیسی
     for m in _PATTERN_EN.finditer(text):
         matched.add(m.group(0).strip())
 
     return len(matched), sorted(matched)
 
 
-# ─── main filter ──────────────────────────────────────────────────────────────
+# ─── public API ───────────────────────────────────────────────────────────────
 
 def filter_items(items: List[NewsItem]) -> List[NewsItem]:
     """
-    فیلتر کردن اخبار بر اساس امتیاز کلیدواژه.
+    فیلتر اخبار بر اساس امتیاز کلیدواژه.
 
-    فقط خبرهایی که امتیاز >= MIN_KEYWORD_SCORE دارند پذیرفته می‌شوند.
-    امتیاز و کلیدواژه‌های یافت‌شده در item ذخیره می‌شوند.
-
-    Returns
-    -------
-    List[NewsItem] — اخبار پذیرفته‌شده
+    فقط خبرهایی که score >= MIN_KEYWORD_SCORE دارند پذیرفته می‌شوند.
+    امتیاز و کلیدواژه‌ها روی item ثبت می‌شوند.
     """
     accepted: List[NewsItem] = []
-    rejected: int = 0
+    rejected = 0
 
     for item in items:
         score, matched_kws = _score_item(item)
         item.keyword_score = score
 
         if score >= MIN_KEYWORD_SCORE:
-            # کلیدواژه‌های یافت‌شده را به item اضافه می‌کنیم
             if matched_kws:
                 existing = set(item.keywords or [])
                 existing.update(matched_kws)
@@ -97,11 +92,10 @@ def filter_items(items: List[NewsItem]) -> List[NewsItem]:
         "فیلتر: %d پذیرفته | %d رد شد | از مجموع %d",
         len(accepted), rejected, len(items),
     )
-
     return accepted
 
 
 def score_item(item: NewsItem) -> int:
-    """امتیاز کلیدواژه یک خبر را برمی‌گرداند (برای استفاده خارجی)."""
+    """امتیاز کلیدواژه یک خبر (برای استفاده خارجی)."""
     score, _ = _score_item(item)
     return score
