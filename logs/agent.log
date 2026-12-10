@@ -2617,3 +2617,13 @@ Traceback (most recent call last):
   File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/collector.py", line 15, in <module>
     from src.config import (
 ImportError: cannot import name 'USER_AGENT' from 'src.config' (/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/config.py)
+2026-12-10 15:18:40 | CRITICAL | eco.pipeline         | خطای بحرانی در pipeline: cannot import name 'FeedConfig' from 'src.config' (/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/config.py)
+Traceback (most recent call last):
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/main.py", line 237, in <module>
+    result = _run_pipeline()
+             ^^^^^^^^^^^^^^^
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/main.py", line 32, in _run_pipeline
+    from src.collector    import collect_all_feeds
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/collector.py", line 15, in <module>
+    from src.config import (
+ImportError: cannot import name 'FeedConfig' from 'src.config' (/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/config.py)
