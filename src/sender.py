@@ -1,379 +1,322 @@
 # src/sender.py
-# ECO INTELLIGENCE v5.1 — ارسال خبر به تلگرام
+# ECO Intelligence v5.1 — ارسال اخبار به تلگرام
 
 from __future__ import annotations
 
-import logging
 import time
 from typing import List, Optional
 
 import requests
 
 from src.config import (
-    SEND_MAX_PER_RUN,
-    SEND_RATE_LIMIT_DELAY,
+    MAX_SEND_PER_RUN,
     SEND_RATE_LIMIT_MAX,
+    TELEGRAM_API_BASE,
     TELEGRAM_BOT_TOKEN,
     TELEGRAM_CHANNEL_ID,
+    TELEGRAM_MAX_RETRIES,
+    TELEGRAM_MAX_TEXT_LEN,
+    TELEGRAM_RETRY_DELAY,
+    TELEGRAM_TIMEOUT,
     TELEGRAM_TOPIC_ID,
 )
 from src.models import NewsItem
-from src.utils import truncate
 
-log = logging.getLogger("eco.pipeline.sender")
-
-# endpoint تلگرام
-_TG_API = "https://api.telegram.org/bot{token}/{method}"
-
-# حداکثر طول پیام تلگرام
-_MAX_MSG_LEN = 4096
+try:
+    from src.logging_setup import setup_pipeline_logger
+    log = setup_pipeline_logger()
+except Exception:
+    import logging
+    log = logging.getLogger(__name__)
 
 
-# ══════════════════════════════════════════════════════════════════════
-#  تابع اصلی
-# ══════════════════════════════════════════════════════════════════════
+# ─── helpers ──────────────────────────────────────────────────────────────────
 
-def send_to_telegram(items: List[NewsItem]) -> int:
-    """
-    خبرها را به کانال تلگرام ارسال می‌کند.
-
-    Args:
-        items: لیست NewsItem — باید از قبل فیلتر و مرتب شده باشد
-
-    Returns:
-        تعداد پیام‌های ارسال‌شده
-    """
-    if not items:
-        log.info("هیچ خبری برای ارسال وجود ندارد")
-        return 0
-
-    if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHANNEL_ID:
-        log.error("TELEGRAM_BOT_TOKEN یا TELEGRAM_CHANNEL_ID تنظیم نشده")
-        return 0
-
-    to_send = items[:SEND_MAX_PER_RUN]
-    sent    = 0
-
-    log.info("ارسال %d خبر به تلگرام", len(to_send))
-
-    for idx, item in enumerate(to_send, start=1):
-        text = _format_message(item)
-        ok   = _send_message_with_retry(text)
-
-        if ok:
-            item.sent_to_telegram = True
-            sent += 1
-            log.debug("[%d/%d] ✅ ارسال شد: %s", idx, len(to_send), item.title[:50])
-        else:
-            log.warning("[%d/%d] ❌ ارسال ناموفق: %s", idx, len(to_send), item.title[:50])
-
-        # تأخیر بین پیام‌ها
-        if idx < len(to_send):
-            time.sleep(SEND_RATE_LIMIT_DELAY)
-
-    log.info("ارسال تمام شد: %d/%d موفق", sent, len(to_send))
-    return sent
+def _api_url(method: str) -> str:
+    return f"{TELEGRAM_API_BASE}{TELEGRAM_BOT_TOKEN}/{method}"
 
 
-# ══════════════════════════════════════════════════════════════════════
-#  فرمت پیام
-# ══════════════════════════════════════════════════════════════════════
+def _priority_emoji(priority: str) -> str:
+    return {
+        "critical": "🔴",
+        "high":     "🟠",
+        "medium":   "🟡",
+        "low":      "🟢",
+    }.get(priority, "⚪")
+
+
+def _sentiment_emoji(sentiment: str) -> str:
+    return {
+        "negative": "📉",
+        "positive": "📈",
+        "neutral":  "➡️",
+    }.get(sentiment, "➡️")
+
+
+def _geo_label(geo_scope: str) -> str:
+    return {
+        "local":         "📍 محلی",
+        "national":      "🇮🇷 ملی",
+        "international": "🌍 بین‌المللی",
+    }.get(geo_scope, "🇮🇷 ملی")
+
 
 def _format_message(item: NewsItem) -> str:
-    """پیام تلگرام را از NewsItem می‌سازد."""
+    """فرمت‌بندی پیام تلگرام برای یک خبر."""
+    p_emoji = _priority_emoji(item.priority)
+    s_emoji = _sentiment_emoji(item.sentiment)
+    geo     = _geo_label(item.geo_scope)
 
-    # ── آیکون اولویت ──────────────────────────────────────────────────
-    score = item.priority_score or 0
-    if score >= 7:
-        icon = "🔴"
-    elif score >= 4:
-        icon = "🟡"
-    else:
-        icon = "🟢"
-
-    # ── آیکون sentiment ───────────────────────────────────────────────
-    sentiment_icon = {
-        "منفی": "⚠️",
-        "مثبت": "✅",
-        "خنثی": "ℹ️",
-    }.get(item.sentiment or "", "ℹ️")
-
-    # ── عنوان ────────────────────────────────────────────────────────
-    title = truncate(item.title or "بدون عنوان", 200)
-
-    # ── خلاصه AI یا متن عادی ─────────────────────────────────────────
-    summary_text = ""
-    if item.ai_summary:
-        summary_text = truncate(item.ai_summary, 300)
-    elif item.summary:
-        summary_text = truncate(item.summary, 250)
-
-    # ── اقدام مورد نیاز ──────────────────────────────────────────────
-    action_text = ""
-    if item.action_needed:
-        action_text = f"\n📌 <b>اقدام:</b> {truncate(item.action_needed, 150)}"
-
-    # ── منبع و زمان ───────────────────────────────────────────────────
-    source = item.source_name or "نامشخص"
-
-    pub_str = ""
-    if item.published_at:
-        try:
-            from src.utils import shamsi_date_of
-            pub_str = shamsi_date_of(item.published_at)
-        except Exception:
-            pub_str = item.published_at.strftime("%Y-%m-%d")
-
-    # ── ساخت پیام ────────────────────────────────────────────────────
     lines = [
-        f"{icon} {sentiment_icon} <b>{_escape_html(title)}</b>",
+        f"{p_emoji} <b>{item.title}</b>",
         "",
+        f"📰 منبع: {item.source_name}",
+        f"{s_emoji} احساس: {item.sentiment} | {geo}",
     ]
 
-    if summary_text:
-        lines.append(_escape_html(summary_text))
+    if item.summary:
         lines.append("")
+        lines.append(f"📝 {item.summary}")
 
-    if action_text:
-        lines.append(action_text)
+    if item.keywords:
+        kws = " | ".join(item.keywords[:5])
         lines.append("")
+        lines.append(f"🏷 {kws}")
 
-    # footer
-    footer_parts = [f"📰 {_escape_html(source)}"]
-    if pub_str:
-        footer_parts.append(pub_str)
+    lines.append("")
+    lines.append(f"🔗 <a href='{item.url}'>مشاهده خبر</a>")
 
-    lines.append(" | ".join(footer_parts))
+    text = "\n".join(lines)
 
-    if item.url:
-        lines.append(f'🔗 <a href="{item.url}">مشاهده خبر</a>')
+    # کوتاه‌سازی در صورت نیاز
+    if len(text) > TELEGRAM_MAX_TEXT_LEN:
+        text = text[:TELEGRAM_MAX_TEXT_LEN - 10] + "\n..."
 
-    # محدودیت طول
-    msg = "\n".join(lines)
-    if len(msg) > _MAX_MSG_LEN:
-        msg = msg[:_MAX_MSG_LEN - 10] + "\n…"
-
-    return msg
+    return text
 
 
-def _escape_html(text: str) -> str:
-    """کاراکترهای خاص HTML را escape می‌کند."""
-    return (
-        text
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace('"', "&quot;")
-    )
+# ─── low-level API ────────────────────────────────────────────────────────────
 
+def _post(method: str, payload: dict, retries: int = TELEGRAM_MAX_RETRIES) -> bool:
+    """ارسال یک درخواست به Bot API تلگرام با retry."""
+    url = _api_url(method)
 
-# ══════════════════════════════════════════════════════════════════════
-#  ارسال به API تلگرام
-# ══════════════════════════════════════════════════════════════════════
-
-def _send_message_with_retry(text: str) -> bool:
-    """
-    پیام را با retry برای خطای ۴۲۹ ارسال می‌کند.
-
-    Returns:
-        True اگر موفق، False در غیر این صورت
-    """
-    for attempt in range(1, SEND_RATE_LIMIT_MAX + 1):
-        status, retry_after = _send_message(text)
-
-        if status == "ok":
-            return True
-
-        if status == "rate_limit":
-            wait = retry_after or (10 * attempt)
-            log.warning(
-                "429 rate limit (تلاش %d/%d) — صبر %ds",
-                attempt, SEND_RATE_LIMIT_MAX, wait,
+    for attempt in range(1, retries + 1):
+        try:
+            resp = requests.post(
+                url,
+                json=payload,
+                timeout=TELEGRAM_TIMEOUT,
             )
-            time.sleep(wait)
-            continue
+            data = resp.json()
 
-        if status == "error":
-            return False
+            if resp.status_code == 200 and data.get("ok"):
+                return True
 
-    log.error("ارسال بعد از %d تلاش ناموفق بود", SEND_RATE_LIMIT_MAX)
+            # rate limit
+            if resp.status_code == 429:
+                retry_after = data.get("parameters", {}).get("retry_after", TELEGRAM_RETRY_DELAY)
+                log.warning("Rate limit — صبر %ds (attempt %d/%d)", retry_after, attempt, retries)
+                time.sleep(retry_after)
+                continue
+
+            log.warning(
+                "خطای API تلگرام: %s | attempt %d/%d",
+                data.get("description", resp.status_code),
+                attempt, retries,
+            )
+
+            if attempt < retries:
+                time.sleep(TELEGRAM_RETRY_DELAY)
+
+        except requests.exceptions.Timeout:
+            log.warning("Timeout در ارسال — attempt %d/%d", attempt, retries)
+            if attempt < retries:
+                time.sleep(TELEGRAM_RETRY_DELAY)
+
+        except Exception as e:
+            log.error("خطای ارسال: %s — attempt %d/%d", e, attempt, retries)
+            if attempt < retries:
+                time.sleep(TELEGRAM_RETRY_DELAY)
+
     return False
 
 
-def _send_message(
-    text: str,
-    parse_mode: str = "HTML",
-    disable_web_page_preview: bool = False,
-) -> tuple[str, Optional[int]]:
-    """
-    یک درخواست sendMessage به API تلگرام می‌زند.
+# ─── public API ───────────────────────────────────────────────────────────────
 
-    Returns:
-        ("ok", None) | ("rate_limit", retry_after) | ("error", None)
+def send_to_telegram(item: NewsItem) -> bool:
     """
-    url = _TG_API.format(token=TELEGRAM_BOT_TOKEN, method="sendMessage")
+    ارسال یک خبر به کانال تلگرام.
 
-    payload: dict = {
-        "chat_id":                  TELEGRAM_CHANNEL_ID,
-        "text":                     text,
-        "parse_mode":               parse_mode,
-        "disable_web_page_preview": disable_web_page_preview,
+    Returns
+    -------
+    bool — True اگر ارسال موفق بود
+    """
+    if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHANNEL_ID:
+        log.warning("TELEGRAM_BOT_TOKEN یا TELEGRAM_CHANNEL_ID تنظیم نشده")
+        return False
+
+    text    = _format_message(item)
+    payload = {
+        "chat_id":    TELEGRAM_CHANNEL_ID,
+        "text":       text,
+        "parse_mode": "HTML",
+        "disable_web_page_preview": False,
     }
 
-    # اگر TOPIC_ID تنظیم شده (supergroup با topic)
+    # اگر topic_id تنظیم شده باشد
     if TELEGRAM_TOPIC_ID:
         try:
             payload["message_thread_id"] = int(TELEGRAM_TOPIC_ID)
-        except ValueError:
+        except (ValueError, TypeError):
             pass
 
-    try:
-        resp = requests.post(url, json=payload, timeout=15)
+    ok = _post("sendMessage", payload)
+    if ok:
+        log.info("✅ ارسال موفق: %s", item.title[:50])
+    else:
+        log.warning("❌ ارسال ناموفق: %s", item.title[:50])
+    return ok
 
-        if resp.status_code == 200:
-            return "ok", None
-
-        if resp.status_code == 429:
-            # زمان انتظار از هدر یا body
-            retry_after = None
-            try:
-                data = resp.json()
-                retry_after = (
-                    data.get("parameters", {}).get("retry_after")
-                    or data.get("retry_after")
-                )
-            except Exception:
-                pass
-            return "rate_limit", retry_after
-
-        # سایر خطاها
-        try:
-            err_data = resp.json()
-            desc = err_data.get("description", resp.text[:100])
-        except Exception:
-            desc = resp.text[:100]
-
-        log.error("تلگرام خطا %d: %s", resp.status_code, desc)
-        return "error", None
-
-    except requests.Timeout:
-        log.warning("تلگرام timeout")
-        return "error", None
-
-    except requests.RequestException as exc:
-        log.error("تلگرام connection error: %s", exc)
-        return "error", None
-
-
-# ══════════════════════════════════════════════════════════════════════
-#  ارسال پیام ساده (برای گزارش‌ها و هشدارها)
-# ══════════════════════════════════════════════════════════════════════
 
 def send_text_message(
     text: str,
+    chat_id: Optional[str] = None,
     parse_mode: str = "HTML",
-    disable_web_page_preview: bool = True,
 ) -> bool:
     """
-    یک پیام متنی ساده به کانال ارسال می‌کند.
-    برای گزارش‌های مدیریتی و هشدارها استفاده می‌شود.
+    ارسال پیام متنی دلخواه به تلگرام.
 
-    Returns:
-        True اگر موفق
+    Parameters
+    ----------
+    text      : متن پیام
+    chat_id   : اگر None باشد، از TELEGRAM_CHANNEL_ID استفاده می‌شود
+    parse_mode: HTML یا Markdown
     """
-    if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHANNEL_ID:
-        log.error("کلیدهای تلگرام تنظیم نشده‌اند")
+    if not TELEGRAM_BOT_TOKEN:
         return False
 
-    # تقسیم پیام‌های بلند
-    chunks = _split_message(text)
-    success = True
+    target = chat_id or TELEGRAM_CHANNEL_ID
+    if not target:
+        return False
 
-    for idx, chunk in enumerate(chunks, start=1):
-        status, retry_after = _send_message(
-            chunk,
-            parse_mode=parse_mode,
-            disable_web_page_preview=disable_web_page_preview,
-        )
-        if status != "ok":
-            # یک بار retry برای rate limit
-            if status == "rate_limit":
-                time.sleep(retry_after or 10)
-                status, _ = _send_message(chunk, parse_mode=parse_mode)
-            if status != "ok":
-                success = False
-                log.error("ارسال chunk %d ناموفق", idx)
+    payload = {
+        "chat_id":    target,
+        "text":       text[:TELEGRAM_MAX_TEXT_LEN],
+        "parse_mode": parse_mode,
+        "disable_web_page_preview": True,
+    }
 
-        if idx < len(chunks):
-            time.sleep(SEND_RATE_LIMIT_DELAY)
+    if TELEGRAM_TOPIC_ID and target == TELEGRAM_CHANNEL_ID:
+        try:
+            payload["message_thread_id"] = int(TELEGRAM_TOPIC_ID)
+        except (ValueError, TypeError):
+            pass
 
-    return success
+    return _post("sendMessage", payload)
 
 
 def send_document(
     file_path: str,
-    caption: str = "",
+    caption:   str = "",
+    chat_id:   Optional[str] = None,
 ) -> bool:
     """
-    یک فایل (PDF یا Word) به کانال ارسال می‌کند.
+    ارسال فایل (PDF/Word) به تلگرام.
 
-    Returns:
-        True اگر موفق
+    Parameters
+    ----------
+    file_path : مسیر کامل فایل
+    caption   : توضیح فایل
+    chat_id   : اگر None باشد، از TELEGRAM_CHANNEL_ID استفاده می‌شود
     """
-    if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHANNEL_ID:
+    if not TELEGRAM_BOT_TOKEN:
         return False
 
-    if not __import__("os").path.exists(file_path):
-        log.error("فایل یافت نشد: %s", file_path)
+    target = chat_id or TELEGRAM_CHANNEL_ID
+    if not target:
         return False
 
-    url = _TG_API.format(token=TELEGRAM_BOT_TOKEN, method="sendDocument")
+    url = _api_url("sendDocument")
 
-    params: dict = {"chat_id": TELEGRAM_CHANNEL_ID}
+    payload = {
+        "chat_id":    target,
+        "parse_mode": "HTML",
+    }
+
     if caption:
-        params["caption"] = truncate(caption, 1024)
-    if TELEGRAM_TOPIC_ID:
+        payload["caption"] = caption[:1024]
+
+    if TELEGRAM_TOPIC_ID and target == TELEGRAM_CHANNEL_ID:
         try:
-            params["message_thread_id"] = int(TELEGRAM_TOPIC_ID)
-        except ValueError:
+            payload["message_thread_id"] = int(TELEGRAM_TOPIC_ID)
+        except (ValueError, TypeError):
             pass
 
-    try:
-        with open(file_path, "rb") as fh:
-            resp = requests.post(
-                url,
-                data=params,
-                files={"document": fh},
-                timeout=60,
-            )
+    for attempt in range(1, TELEGRAM_MAX_RETRIES + 1):
+        try:
+            with open(file_path, "rb") as f:
+                resp = requests.post(
+                    url,
+                    data=payload,
+                    files={"document": f},
+                    timeout=TELEGRAM_TIMEOUT * 3,  # فایل‌ها زمان بیشتری نیاز دارند
+                )
+            data = resp.json()
+            if resp.status_code == 200 and data.get("ok"):
+                log.info("✅ فایل ارسال شد: %s", file_path)
+                return True
 
-        if resp.status_code == 200:
-            log.info("فایل ارسال شد: %s", file_path)
-            return True
+            if resp.status_code == 429:
+                retry_after = data.get("parameters", {}).get("retry_after", TELEGRAM_RETRY_DELAY)
+                log.warning("Rate limit فایل — صبر %ds", retry_after)
+                time.sleep(retry_after)
+                continue
 
-        log.error("ارسال فایل خطا %d: %s", resp.status_code, resp.text[:100])
-        return False
+            log.warning("خطای ارسال فایل: %s", data.get("description", resp.status_code))
+            if attempt < TELEGRAM_MAX_RETRIES:
+                time.sleep(TELEGRAM_RETRY_DELAY)
 
-    except Exception as exc:
-        log.error("ارسال فایل exception: %s", exc)
-        return False
+        except FileNotFoundError:
+            log.error("فایل یافت نشد: %s", file_path)
+            return False
+
+        except Exception as e:
+            log.error("خطای ارسال فایل attempt %d/%d: %s", attempt, TELEGRAM_MAX_RETRIES, e)
+            if attempt < TELEGRAM_MAX_RETRIES:
+                time.sleep(TELEGRAM_RETRY_DELAY)
+
+    return False
 
 
-def _split_message(text: str, max_len: int = _MAX_MSG_LEN) -> List[str]:
-    """پیام بلند را به chunk های مجاز تقسیم می‌کند."""
-    if len(text) <= max_len:
-        return [text]
+def send_items_batch(
+    items:          List[NewsItem],
+    delay_seconds:  float = 0.5,
+) -> int:
+    """
+    ارسال دسته‌ای اخبار با رعایت rate limit.
 
-    chunks = []
-    while text:
-        if len(text) <= max_len:
-            chunks.append(text)
+    Returns
+    -------
+    int — تعداد اخبار ارسال‌شده موفق
+    """
+    sent      = 0
+    errors    = 0
+    to_send   = items[:MAX_SEND_PER_RUN]
+
+    for idx, item in enumerate(to_send):
+        if errors >= SEND_RATE_LIMIT_MAX:
+            log.warning("حد مجاز خطا رسید (%d) — توقف ارسال", SEND_RATE_LIMIT_MAX)
             break
-        # برش در آخرین newline قبل از حد مجاز
-        cut = text.rfind("\n", 0, max_len)
-        if cut == -1:
-            cut = max_len
-        chunks.append(text[:cut])
-        text = text[cut:].lstrip("\n")
 
-    return chunks
+        ok = send_to_telegram(item)
+        if ok:
+            sent += 1
+        else:
+            errors += 1
+
+        if idx < len(to_send) - 1:
+            time.sleep(delay_seconds)
+
+    log.info("ارسال دسته‌ای: %d موفق / %d تلاش", sent, len(to_send))
+    return sent
