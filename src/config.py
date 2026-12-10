@@ -21,30 +21,30 @@ VERSION = "5.1.0"
 # ══════════════════════════════════════════════════════════════
 # مسیرها
 # ══════════════════════════════════════════════════════════════
-ROOT       = Path(__file__).resolve().parent.parent
-DATA_DIR   = ROOT / "data"
-LOG_DIR    = ROOT / "logs"
-ASSETS_DIR = ROOT / "assets"
+ROOT        = Path(__file__).resolve().parent.parent
+DATA_DIR    = ROOT / "data"
+LOG_DIR     = ROOT / "logs"
+ASSETS_DIR  = ROOT / "assets"
 
-NEWS_FILE          = DATA_DIR / "news.json"
-STATS_PATH         = DATA_DIR / "run_stats.json"
-ANALYSIS_FILE      = DATA_DIR / "analysis.json"
-SEEN_UIDS_PATH     = DATA_DIR / "seen_uids.json"
-USAGE_PATH         = DATA_DIR / "usage.json"
-ALERT_STATE_PATH   = DATA_DIR / "alert_state.json"
-SOURCE_HEALTH_PATH = DATA_DIR / "source_health.json"
-TOPIC_CLUSTERS_PATH= DATA_DIR / "topic_clusters.json"
-DB_PATH            = DATA_DIR / "db.sqlite3"
-LOG_FILE           = LOG_DIR  / "agent.log"
-REPORTS_DIR        = DATA_DIR / "reports"
-MORNING_REPORTS_DIR= REPORTS_DIR / "morning"
-EVENING_REPORTS_DIR= REPORTS_DIR / "evening"
-ARCHIVE_INDEX_PATH = REPORTS_DIR / "archive_index.json"
-ORG_LOGO_PATH      = ASSETS_DIR / "logo.png"
-RUN_STATS_PATH     = STATS_PATH
+NEWS_FILE           = DATA_DIR / "news.json"
+STATS_PATH          = DATA_DIR / "run_stats.json"
+ANALYSIS_FILE       = DATA_DIR / "analysis.json"
+SEEN_UIDS_PATH      = DATA_DIR / "seen_uids.json"
+USAGE_PATH          = DATA_DIR / "usage.json"
+ALERT_STATE_PATH    = DATA_DIR / "alert_state.json"
+SOURCE_HEALTH_PATH  = DATA_DIR / "source_health.json"
+TOPIC_CLUSTERS_PATH = DATA_DIR / "topic_clusters.json"
+DB_PATH             = DATA_DIR / "db.sqlite3"
+LOG_FILE            = LOG_DIR  / "agent.log"
+REPORTS_DIR         = DATA_DIR / "reports"
+MORNING_REPORTS_DIR = REPORTS_DIR / "morning"
+EVENING_REPORTS_DIR = REPORTS_DIR / "evening"
+ARCHIVE_INDEX_PATH  = REPORTS_DIR / "archive_index.json"
+ORG_LOGO_PATH       = ASSETS_DIR / "logo.png"
+RUN_STATS_PATH      = STATS_PATH
 
-PDF_FONT_REGULAR   = ASSETS_DIR / "Vazirmatn-Regular.ttf"
-PDF_FONT_BOLD      = ASSETS_DIR / "Vazirmatn-Bold.ttf"
+PDF_FONT_REGULAR = ASSETS_DIR / "Vazirmatn-Regular.ttf"
+PDF_FONT_BOLD    = ASSETS_DIR / "Vazirmatn-Bold.ttf"
 
 # ══════════════════════════════════════════════════════════════
 # Timezone
@@ -60,13 +60,14 @@ EVENING_REPORT_HOUR = 18
 
 # ══════════════════════════════════════════════════════════════
 # هوش مصنوعی
+# gemini-1.5-flash روی endpoint v1 پشتیبانی می‌شود
 # ══════════════════════════════════════════════════════════════
-AI_MODEL             = "gemini-2.0-flash"
+AI_MODEL             = "gemini-1.5-flash"
 AI_MAX_PER_DAY       = 30
 AI_REPORT_MAX_TOKENS = 2000
 
-GEMINI_PRICE_IN_PER_M  = 0.10   # دلار به ازای هر میلیون توکن ورودی
-GEMINI_PRICE_OUT_PER_M = 0.40   # دلار به ازای هر میلیون توکن خروجی
+GEMINI_PRICE_IN_PER_M  = 0.075   # دلار به ازای هر میلیون توکن ورودی
+GEMINI_PRICE_OUT_PER_M = 0.30    # دلار به ازای هر میلیون توکن خروجی
 
 # ══════════════════════════════════════════════════════════════
 # ذخیره‌سازی
@@ -124,58 +125,58 @@ TELEGRAM_TOPIC_ID: Optional[int] = int(_topic_raw) if _topic_raw.isdigit() else 
 # ══════════════════════════════════════════════════════════════
 @dataclass
 class CategoryConfig:
-    key:        str
-    label_fa:   str
-    emoji:      str
-    critical:   bool
-    keywords:   List[str] = field(default_factory=list)
+    key:      str
+    label_fa: str
+    emoji:    str
+    critical: bool
+    keywords: List[str] = field(default_factory=list)
 
 
 CATEGORY_MAP: dict[str, CategoryConfig] = {
     "org_performance": CategoryConfig(
         key="org_performance", label_fa="عملکرد سازمان", emoji="🏛",
         critical=False,
-        keywords=["سازمان حفاظت", "محیط زیست", "دوی", "رییس سازمان", "معاونت"]
+        keywords=["سازمان حفاظت", "محیط زیست", "دوی", "رییس سازمان", "معاونت"],
     ),
     "disaster": CategoryConfig(
         key="disaster", label_fa="بلایا و حوادث", emoji="🚨",
         critical=True,
-        keywords=["سیل", "زلزله", "آتش‌سوزی", "خشکسالی", "طوفان", "فاجعه"]
+        keywords=["سیل", "زلزله", "آتش‌سوزی", "خشکسالی", "طوفان", "فاجعه"],
     ),
     "pollution": CategoryConfig(
         key="pollution", label_fa="آلودگی", emoji="🏭",
         critical=True,
-        keywords=["آلودگی", "هوا", "آب", "خاک", "فاضلاب", "پسماند", "زباله"]
+        keywords=["آلودگی", "هوا", "آب", "خاک", "فاضلاب", "پسماند", "زباله"],
     ),
     "wildlife": CategoryConfig(
         key="wildlife", label_fa="حیات وحش", emoji="🐆",
         critical=False,
-        keywords=["یوزپلنگ", "پلنگ", "گرگ", "خرس", "شکار", "حیوان", "گونه"]
+        keywords=["یوزپلنگ", "پلنگ", "گرگ", "خرس", "شکار", "حیوان", "گونه"],
     ),
     "policy": CategoryConfig(
         key="policy", label_fa="قوانین و سیاست", emoji="📋",
         critical=False,
-        keywords=["قانون", "مصوبه", "لایحه", "آیین‌نامه", "بودجه", "طرح"]
+        keywords=["قانون", "مصوبه", "لایحه", "آیین‌نامه", "بودجه", "طرح"],
     ),
     "water": CategoryConfig(
         key="water", label_fa="منابع آب", emoji="💧",
         critical=True,
-        keywords=["دریاچه", "رودخانه", "سد", "آب", "تالاب", "خشک شدن"]
+        keywords=["دریاچه", "رودخانه", "سد", "آب", "تالاب", "خشک شدن"],
     ),
     "forest": CategoryConfig(
         key="forest", label_fa="جنگل و مراتع", emoji="🌲",
         critical=False,
-        keywords=["جنگل", "درخت", "مرتع", "بیابان‌زایی", "فرسایش"]
+        keywords=["جنگل", "درخت", "مرتع", "بیابان‌زایی", "فرسایش"],
     ),
     "climate": CategoryConfig(
         key="climate", label_fa="تغییر اقلیم", emoji="🌡",
         critical=False,
-        keywords=["تغییر اقلیم", "گرمایش", "گازهای گلخانه‌ای", "کربن", "انرژی"]
+        keywords=["تغییر اقلیم", "گرمایش", "گازهای گلخانه‌ای", "کربن", "انرژی"],
     ),
     "international": CategoryConfig(
         key="international", label_fa="بین‌المللی", emoji="🌍",
         critical=False,
-        keywords=["یونپ", "سازمان ملل", "پیمان", "معاهده", "cop", "کنوانسیون"]
+        keywords=["یونپ", "سازمان ملل", "پیمان", "معاهده", "cop", "کنوانسیون"],
     ),
 }
 
@@ -199,71 +200,52 @@ KEYWORDS: List[Keyword] = [
     Keyword("محیط زیست",              2.0, False, True),
     Keyword("دوی",                    2.5, False, True),
     Keyword("معاونت محیط زیست",       2.5, False, True),
-
-    # بحران و حوادث
-    Keyword("سیل",          2.0, True,  False),
-    Keyword("زلزله",        2.0, True,  False),
-    Keyword("آتش‌سوزی",    2.0, True,  False),
-    Keyword("خشکسالی",     1.8, True,  False),
-    Keyword("طوفان",        1.8, True,  False),
-    Keyword("فاجعه زیست‌محیطی", 2.5, True, False),
-
+    # بحران
+    Keyword("سیل",               2.0, True,  False),
+    Keyword("زلزله",             2.0, True,  False),
+    Keyword("آتش‌سوزی",         2.0, True,  False),
+    Keyword("خشکسالی",          1.8, True,  False),
+    Keyword("طوفان",             1.8, True,  False),
+    Keyword("فاجعه زیست‌محیطی", 2.5, True,  False),
     # آلودگی
-    Keyword("آلودگی هوا",   2.0, True,  False),
-    Keyword("آلودگی آب",    2.0, True,  False),
-    Keyword("آلودگی خاک",   1.8, False, False),
-    Keyword("پسماند",       1.5, False, False),
-    Keyword("فاضلاب",       1.5, False, False),
-
+    Keyword("آلودگی هوا",  2.0, True,  False),
+    Keyword("آلودگی آب",   2.0, True,  False),
+    Keyword("آلودگی خاک",  1.8, False, False),
+    Keyword("پسماند",      1.5, False, False),
+    Keyword("فاضلاب",      1.5, False, False),
     # حیات وحش
     Keyword("یوزپلنگ",      2.5, True,  False),
     Keyword("پلنگ ایرانی",  2.0, True,  False),
     Keyword("گونه در خطر",  2.0, True,  False),
     Keyword("شکار غیرمجاز", 2.0, True,  False),
-
     # آب
-    Keyword("دریاچه ارومیه", 2.5, True, False),
-    Keyword("تالاب",         1.8, True, False),
-    Keyword("بحران آب",      2.0, True, False),
-    Keyword("سد",            1.5, False, False),
-
+    Keyword("دریاچه ارومیه", 2.5, True,  False),
+    Keyword("تالاب",          1.8, True,  False),
+    Keyword("بحران آب",       2.0, True,  False),
+    Keyword("سد",             1.5, False, False),
     # جنگل
-    Keyword("جنگل‌های هیرکانی", 2.0, True, False),
-    Keyword("جنگل‌زدایی",       2.0, True, False),
-    Keyword("بیابان‌زایی",      1.8, True, False),
-
+    Keyword("جنگل‌های هیرکانی", 2.0, True,  False),
+    Keyword("جنگل‌زدایی",       2.0, True,  False),
+    Keyword("بیابان‌زایی",      1.8, True,  False),
     # اقلیم
-    Keyword("تغییر اقلیم",      1.8, False, False),
-    Keyword("گرمایش زمین",      1.5, False, False),
-    Keyword("انرژی تجدیدپذیر",  1.5, False, False),
-
+    Keyword("تغییر اقلیم",     1.8, False, False),
+    Keyword("گرمایش زمین",     1.5, False, False),
+    Keyword("انرژی تجدیدپذیر", 1.5, False, False),
     # بین‌المللی
-    Keyword("کنوانسیون",    1.5, False, False),
-    Keyword("یونپ",         2.0, False, False),
-    Keyword("cop",          1.5, False, False),
+    Keyword("کنوانسیون", 1.5, False, False),
+    Keyword("یونپ",      2.0, False, False),
+    Keyword("cop",       1.5, False, False),
 ]
 
-# مشتق‌ها
-ORG_RELATED_KEYWORDS: List[str] = [
-    kw.word for kw in KEYWORDS if kw.related_to_org
-]
-CRITICAL_KEYWORDS: List[str] = [
-    kw.word for kw in KEYWORDS if kw.critical
-]
+ORG_RELATED_KEYWORDS: List[str] = [kw.word for kw in KEYWORDS if kw.related_to_org]
+CRITICAL_KEYWORDS:    List[str] = [kw.word for kw in KEYWORDS if kw.critical]
 
 # ══════════════════════════════════════════════════════════════
 # Blacklist
 # ══════════════════════════════════════════════════════════════
 BLACKLIST: List[str] = [
-    "تبلیغ",
-    "آگهی",
-    "فروش ویژه",
-    "تخفیف",
-    "بازی",
-    "فوتبال",
-    "ورزش",
-    "سینما",
-    "موسیقی",
+    "تبلیغ", "آگهی", "فروش ویژه", "تخفیف",
+    "بازی", "فوتبال", "ورزش", "سینما", "موسیقی",
 ]
 
 # ══════════════════════════════════════════════════════════════
@@ -299,27 +281,26 @@ _FEEDS_DEDICATED: List[FeedConfig] = [
 ]
 
 _FEEDS_NATIONAL: List[FeedConfig] = [
-    FeedConfig(name="ایرنا",   url="https://www.irna.ir/rss/environment.xml",   weight_boost=1.5),
-    FeedConfig(name="ایسنا",   url="https://www.isna.ir/rss/", weight_boost=1.4),
-    FeedConfig(name="مهر",     url="https://www.mehrnews.com/rss", weight_boost=1.3),
-    FeedConfig(name="تسنیم",   url="https://www.tasnimnews.com/fa/rss/feed/0/8/0/", weight_boost=1.3),
-    FeedConfig(name="فارس",    url="https://www.farsnews.ir/rss", weight_boost=1.3),
-    FeedConfig(name="ایران",   url="https://www.iran-newspaper.com/rss", weight_boost=1.2),
-    FeedConfig(name="همشهری", url="https://www.hamshahrionline.ir/rss/environment", weight_boost=1.2),
+    FeedConfig(name="ایرنا",   url="https://www.irna.ir/rss/",          weight_boost=1.5),
+    FeedConfig(name="ایسنا",   url="https://www.isna.ir/rss/",          weight_boost=1.4),
+    FeedConfig(name="مهر",     url="https://www.mehrnews.com/rss",       weight_boost=1.3),
+    FeedConfig(name="تسنیم",   url="https://www.tasnimnews.com/fa/rss/", weight_boost=1.3),
+    FeedConfig(name="فارس",    url="https://www.farsnews.ir/rss",        weight_boost=1.3),
+    FeedConfig(name="همشهری",  url="https://www.hamshahrionline.ir/rss", weight_boost=1.2),
 ]
 
 _FEEDS_PROVINCIAL: List[FeedConfig] = [
-    FeedConfig(name="خبر جنوب",    url="https://www.khabarjonoob.ir/feed", geo_scope="provincial", province="فارس"),
-    FeedConfig(name="خراسان",      url="https://khorasannews.com/feed",    geo_scope="provincial", province="خراسان رضوی"),
-    FeedConfig(name="نسیم خوزستان",url="https://nasimekh.ir/feed",         geo_scope="provincial", province="خوزستان"),
-    FeedConfig(name="آذرخبر",      url="https://azarkhabar.com/feed",      geo_scope="provincial", province="آذربایجان شرقی"),
-    FeedConfig(name="گیلان ما",    url="https://gilanema.com/feed",        geo_scope="provincial", province="گیلان"),
+    FeedConfig(name="خبر جنوب",     url="https://www.khabarjonoob.ir/feed", geo_scope="provincial", province="فارس"),
+    FeedConfig(name="خراسان",       url="https://khorasannews.com/feed",    geo_scope="provincial", province="خراسان رضوی"),
+    FeedConfig(name="نسیم خوزستان", url="https://nasimekh.ir/feed",         geo_scope="provincial", province="خوزستان"),
+    FeedConfig(name="آذرخبر",       url="https://azarkhabar.com/feed",      geo_scope="provincial", province="آذربایجان شرقی"),
+    FeedConfig(name="گیلان ما",     url="https://gilanema.com/feed",        geo_scope="provincial", province="گیلان"),
 ]
 
 _FEEDS_INTERNATIONAL: List[FeedConfig] = [
-    FeedConfig(name="UNEP",        url="https://www.unep.org/news-and-stories/feed", language="en", geo_scope="international"),
-    FeedConfig(name="BBC Persian", url="https://feeds.bbci.co.uk/persian/rss.xml",   language="fa", geo_scope="international"),
-    FeedConfig(name="DW Persian",  url="https://rss.dw.com/rdf/rss-per-all",         language="fa", geo_scope="international"),
+    FeedConfig(name="UNEP",        url="https://www.unep.org/rss.xml",          language="en", geo_scope="international"),
+    FeedConfig(name="BBC Persian", url="https://feeds.bbci.co.uk/persian/rss.xml", language="fa", geo_scope="international"),
+    FeedConfig(name="DW Persian",  url="https://rss.dw.com/rdf/rss-per-all",      language="fa", geo_scope="international"),
 ]
 
 ALL_FEEDS: List[FeedConfig] = (
