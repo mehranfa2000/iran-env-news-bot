@@ -100,3 +100,18 @@ Traceback (most recent call last):
     log_report_start(log, session)
 TypeError: log_report_start() missing 1 required positional argument: 'shamsi_date'
 
+2026-12-10T09:30:53Z | DEBUG    | root                     | logging_setup.py:450 | ✅ logging راه‌اندازی شد — file=DEBUG console=INFO file_path=/home/runner/work/iran-env-news-bot/iran-env-news-bot/logs/agent.log
+2026-12-10T09:30:53Z | INFO     | reports                  | logging_setup.py:535 | لاگر گزارش مدیریتی راه‌اندازی شد — file=/home/runner/work/iran-env-news-bot/iran-env-news-bot/logs/reports.log
+2026-12-10T09:30:53Z | INFO     | report_runner            | report_runner.py:424 | ════════════════════════════════════════════════════════════
+2026-12-10T09:30:53Z | INFO     | report_runner            | report_runner.py:425 | ▶  سازمان حفاظت محیط زیست — تولید گزارش مدیریتی
+2026-12-10T09:30:53Z | INFO     | report_runner            | report_runner.py:426 | ════════════════════════════════════════════════════════════
+2026-12-10T09:30:53Z | INFO     | report_runner            | report_runner.py:83 | Session از آرگومان: evening
+2026-12-10T09:30:53Z | CRITICAL | report_runner            | report_runner.py:453 | Report runner crash: log_report_start() missing 1 required positional argument: 'shamsi_date'
+Traceback (most recent call last):
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/report_runner.py", line 448, in main
+    data = _run_report(session=session, log=log)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/report_runner.py", line 186, in _run_report
+    log_report_start(log, session)
+TypeError: log_report_start() missing 1 required positional argument: 'shamsi_date'
+
