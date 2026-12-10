@@ -1,202 +1,206 @@
 # src/alerts.py
-# ECO INTELLIGENCE v5.1 — مدیریت هشدارها
+# ECO Intelligence v5.1 — سیستم هشدار خودکار
 
 from __future__ import annotations
 
-import logging
-from typing import Any, Dict, List, Optional
+import json
+import os
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Dict, List, Optional
 
 from src.config import (
-    ALERT_COOLDOWN_HOURS,
-    ALERT_HIGH_PRIORITY_THRESHOLD,
-    ALERT_SOURCE_FAILURE_THRESHOLD,
+    ALERT_COOLDOWN_MINUTES,
+    ALERT_CRITICAL_KEYWORDS,
+    ALERT_STATE_FILE,
+    SOURCE_FAIL_THRESHOLD,
+    SOURCE_HEALTH_WINDOW,
 )
 from src.models import NewsItem
-from src.storage import Storage
-from src.utils import _utcnow, hours_ago
+from src.utils import _utcnow
 
-log = logging.getLogger("eco.pipeline.alerts")
+try:
+    from src.logging_setup import setup_pipeline_logger
+    log = setup_pipeline_logger()
+except Exception:
+    import logging
+    log = logging.getLogger(__name__)
 
 
-# ══════════════════════════════════════════════════════════════════════
-#  کلاس AlertManager
-# ══════════════════════════════════════════════════════════════════════
+# ─── state helpers ────────────────────────────────────────────────────────────
+
+def _load_state() -> dict:
+    p = Path(ALERT_STATE_FILE)
+    if not p.exists():
+        return {"schema_version": "5.1", "alerts": {}}
+    try:
+        with open(p, encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict):
+            return {"schema_version": "5.1", "alerts": {}}
+        return data
+    except Exception:
+        return {"schema_version": "5.1", "alerts": {}}
+
+
+def _save_state(state: dict) -> None:
+    p   = Path(ALERT_STATE_FILE)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = str(p) + ".tmp"
+    state["updated_at"] = _utcnow().isoformat()
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(state, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, str(p))
+
+
+# ─── AlertManager ─────────────────────────────────────────────────────────────
 
 class AlertManager:
     """
-    تشخیص و ارسال هشدارهای سیستم.
+    مدیریت هشدارهای خودکار.
 
-    انواع هشدار:
-      - high_priority_news: تعداد زیاد خبر با اولویت بالا
-      - source_failure:     تعداد زیاد منابع ناموفق
-      - no_news:            عدم دریافت خبر در چند اجرا
-
-    ساختار alert_state.json:
-    {
-      "high_priority_news": {
-        "last_fired":  "2026-12-10T06:00:00+00:00",
-        "fire_count":  3
-      },
-      ...
-    }
+    دو نوع هشدار:
+      ۱. خبر بحرانی (کلیدواژه‌های حساس)
+      ۲. منبع ناسالم (نرخ شکست بالا)
     """
 
     def __init__(self) -> None:
-        self._storage = Storage()
-        self._state: Dict[str, Any] = self._storage.load_alert_state()
+        self._state = _load_state()
 
-    # ──────────────────────────────────────────
-    #  بررسی و فعال‌سازی هشدارها
-    # ──────────────────────────────────────────
+    # ── cooldown ──────────────────────────────────────────────────────────────
 
-    def check_and_fire(
-        self,
-        items: List[NewsItem],
-        health_summary: Optional[Dict[str, Any]] = None,
-    ) -> List[str]:
-        """
-        وضعیت را بررسی و هشدارهای لازم را فعال می‌کند.
-
-        Args:
-            items:          خبرهای با اولویت بالا
-            health_summary: خلاصه سلامت منابع از SourceHealthTracker
-
-        Returns:
-            لیست نام هشدارهای فعال‌شده
-        """
-        fired: List[str] = []
-
-        # هشدار ۱: خبر با اولویت بالا
-        if len(items) >= ALERT_HIGH_PRIORITY_THRESHOLD:
-            if self._should_fire("high_priority_news"):
-                self._fire_high_priority(items)
-                fired.append("high_priority_news")
-
-        # هشدار ۲: شکست منابع
-        if health_summary:
-            failure_rate = health_summary.get("failure_rate", 0.0)
-            if failure_rate >= ALERT_SOURCE_FAILURE_THRESHOLD:
-                if self._should_fire("source_failure"):
-                    self._fire_source_failure(health_summary)
-                    fired.append("source_failure")
-
-        if fired:
-            self._storage.save_alert_state(self._state)
-            log.info("هشدارهای فعال‌شده: %s", ", ".join(fired))
-
-        return fired
-
-    # ──────────────────────────────────────────
-    #  بررسی cooldown
-    # ──────────────────────────────────────────
-
-    def _should_fire(self, alert_type: str) -> bool:
-        """
-        آیا این هشدار باید فعال شود؟
-        اگر در ALERT_COOLDOWN_HOURS ساعت گذشته فعال شده — نه.
-        """
-        entry     = self._state.get(alert_type, {})
-        last_fired = entry.get("last_fired")
-
-        if not last_fired:
-            return True
-
+    def _is_in_cooldown(self, alert_key: str) -> bool:
+        """آیا این نوع هشدار هنوز در دوره خاموشی است؟"""
+        alerts = self._state.get("alerts", {})
+        last_raw = alerts.get(alert_key, {}).get("last_sent")
+        if not last_raw:
+            return False
         try:
-            from src.utils import _parse_dt
-            dt = _parse_dt(last_fired)
-            if dt and hours_ago(dt) < ALERT_COOLDOWN_HOURS:
-                log.debug(
-                    "هشدار %s در cooldown (%.1fh از آخرین ارسال)",
-                    alert_type,
-                    hours_ago(dt),
-                )
-                return False
+            last = datetime.fromisoformat(last_raw)
+            if last.tzinfo is None:
+                last = last.replace(tzinfo=timezone.utc)
+            return (_utcnow() - last).total_seconds() < ALERT_COOLDOWN_MINUTES * 60
         except Exception:
-            pass
+            return False
 
-        return True
+    def _mark_sent(self, alert_key: str, detail: str = "") -> None:
+        """ثبت زمان ارسال هشدار."""
+        alerts = self._state.setdefault("alerts", {})
+        alerts[alert_key] = {
+            "last_sent": _utcnow().isoformat(),
+            "detail":    detail,
+        }
+        _save_state(self._state)
 
-    def _mark_fired(self, alert_type: str) -> None:
-        """زمان آخرین فعال‌سازی هشدار را ثبت می‌کند."""
-        entry = self._state.setdefault(alert_type, {})
-        entry["last_fired"] = _utcnow().isoformat()
-        entry["fire_count"] = entry.get("fire_count", 0) + 1
+    # ── detectors ─────────────────────────────────────────────────────────────
 
-    # ──────────────────────────────────────────
-    #  انواع هشدار
-    # ──────────────────────────────────────────
+    def _is_critical_news(self, item: NewsItem) -> bool:
+        """آیا این خبر کلیدواژه بحرانی دارد؟"""
+        text = f"{item.title} {item.summary}".lower()
+        return any(kw.lower() in text for kw in ALERT_CRITICAL_KEYWORDS)
 
-    def _fire_high_priority(self, items: List[NewsItem]) -> None:
-        """هشدار خبرهای با اولویت بالا را ارسال می‌کند."""
-        self._mark_fired("high_priority_news")
+    def _check_critical_news(self, items: List[NewsItem]) -> None:
+        """بررسی و ارسال هشدار خبرهای بحرانی."""
+        for item in items:
+            if item.priority == "critical" or self._is_critical_news(item):
+                key = f"critical_news_{item.uid[:16]}"
+                if not self._is_in_cooldown(key):
+                    self._send_critical_alert(item)
+                    self._mark_sent(key, item.title[:100])
 
-        count = len(items)
-        top   = items[:3]
+    def _check_source_health(self, by_feed: Dict[str, dict]) -> None:
+        """بررسی و ارسال هشدار منابع ناسالم."""
+        if not by_feed:
+            return
 
-        lines = [
-            f"🚨 <b>هشدار: {count} خبر با اولویت بالا</b>",
-            "",
-        ]
-        for i, item in enumerate(top, start=1):
-            title = (item.title or "")[:100]
-            score = item.priority_score or 0
-            lines.append(f"{i}. [{score:.1f}] {title}")
+        total   = len(by_feed)
+        failed  = sum(1 for v in by_feed.values() if not v.get("success", False))
+        rate    = failed / total if total > 0 else 0
 
-        msg = "\n".join(lines)
-        self._send_alert(msg)
-        log.warning("هشدار high_priority_news: %d خبر", count)
+        if rate >= SOURCE_FAIL_THRESHOLD:
+            key = "source_health_degraded"
+            if not self._is_in_cooldown(key):
+                failed_names = [
+                    name for name, v in by_feed.items()
+                    if not v.get("success", False)
+                ]
+                self._send_source_alert(failed_names, rate)
+                self._mark_sent(key, f"{failed}/{total} منبع ناموفق")
 
-    def _fire_source_failure(
-        self, health_summary: Dict[str, Any]
-    ) -> None:
-        """هشدار شکست منابع را ارسال می‌کند."""
-        self._mark_fired("source_failure")
+    # ── senders ───────────────────────────────────────────────────────────────
 
-        total        = health_summary.get("total_sources", 0)
-        failed       = health_summary.get("failed", 0)
-        failure_rate = health_summary.get("failure_rate", 0.0)
-        failed_list  = health_summary.get("failed_sources", [])[:5]
-
-        lines = [
-            f"⚠️ <b>هشدار: {failed} از {total} منبع ناموفق "
-            f"({failure_rate*100:.0f}%)</b>",
-            "",
-        ]
-        for src in failed_list:
-            name  = src.get("name", "")[:40]
-            error = src.get("last_error", "")[:60]
-            rate  = src.get("success_rate", 0) * 100
-            lines.append(f"• {name} — {rate:.0f}% — {error}")
-
-        msg = "\n".join(lines)
-        self._send_alert(msg)
-        log.warning(
-            "هشدار source_failure: %d/%d منبع ناموفق", failed, total
-        )
-
-    # ──────────────────────────────────────────
-    #  ارسال هشدار
-    # ──────────────────────────────────────────
-
-    def _send_alert(self, text: str) -> None:
-        """هشدار را به تلگرام ارسال می‌کند."""
+    def _send_critical_alert(self, item: NewsItem) -> None:
+        """ارسال هشدار خبر بحرانی به ادمین."""
         try:
-            from src.sender import send_text_message
-            send_text_message(text)
-        except Exception as exc:
-            log.error("ارسال هشدار به تلگرام خطا: %s", exc)
+            from src.admin_bot import send_admin_message
+            msg = (
+                f"🚨 <b>هشدار: خبر بحرانی</b>\n\n"
+                f"<b>{item.title}</b>\n"
+                f"منبع: {item.source_name}\n"
+                f"اولویت: {item.priority}\n\n"
+                f"🔗 {item.url}"
+            )
+            send_admin_message(msg)
+            log.warning("🚨 هشدار بحرانی ارسال شد: %s", item.title[:60])
+        except Exception as e:
+            log.error("خطا در ارسال هشدار بحرانی: %s", e)
 
-    # ──────────────────────────────────────────
-    #  خلاصه وضعیت
-    # ──────────────────────────────────────────
+    def _send_source_alert(self, failed_names: List[str], rate: float) -> None:
+        """ارسال هشدار منابع ناسالم به ادمین."""
+        try:
+            from src.admin_bot import send_admin_message
+            names_str = "\n".join(f"  • {n}" for n in failed_names[:10])
+            msg = (
+                f"⚠️ <b>هشدار: منابع ناسالم</b>\n\n"
+                f"نرخ شکست: {rate:.0%}\n"
+                f"منابع ناموفق:\n{names_str}"
+            )
+            send_admin_message(msg)
+            log.warning("⚠️ هشدار سلامت منابع ارسال شد — نرخ شکست: %.0f%%", rate * 100)
+        except Exception as e:
+            log.error("خطا در ارسال هشدار منابع: %s", e)
 
-    def get_summary(self) -> Dict[str, Any]:
-        """خلاصه وضعیت هشدارها را برمی‌گرداند."""
-        summary: Dict[str, Any] = {}
-        for alert_type, entry in self._state.items():
-            summary[alert_type] = {
-                "last_fired": entry.get("last_fired"),
-                "fire_count": entry.get("fire_count", 0),
-                "in_cooldown": not self._should_fire(alert_type),
-            }
-        return summary
+    # ── main ──────────────────────────────────────────────────────────────────
+
+    def check_and_send(
+        self,
+        items:   List[NewsItem],
+        by_feed: Dict[str, dict],
+    ) -> None:
+        """
+        بررسی همه شرایط هشدار و ارسال در صورت نیاز.
+
+        Parameters
+        ----------
+        items   : لیست خبرهای جدید این اجرا
+        by_feed : نتایج جمع‌آوری به تفکیک فید
+        """
+        try:
+            self._check_critical_news(items)
+        except Exception as e:
+            log.error("خطا در بررسی خبرهای بحرانی: %s", e)
+
+        try:
+            self._check_source_health(by_feed)
+        except Exception as e:
+            log.error("خطا در بررسی سلامت منابع: %s", e)
+
+    def get_recent_alerts(self, hours: int = 24) -> List[dict]:
+        """لیست هشدارهای N ساعت اخیر."""
+        cutoff  = _utcnow() - timedelta(hours=hours)
+        alerts  = self._state.get("alerts", {})
+        recent  = []
+        for key, val in alerts.items():
+            try:
+                sent = datetime.fromisoformat(val.get("last_sent", ""))
+                if sent.tzinfo is None:
+                    sent = sent.replace(tzinfo=timezone.utc)
+                if sent >= cutoff:
+                    recent.append({
+                        "key":       key,
+                        "last_sent": val.get("last_sent"),
+                        "detail":    val.get("detail", ""),
+                    })
+            except Exception:
+                pass
+        return sorted(recent, key=lambda x: x["last_sent"], reverse=True)
