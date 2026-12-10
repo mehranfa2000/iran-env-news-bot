@@ -1,5 +1,5 @@
 # src/analyzer.py
-# ECO Intelligence v5.1 — تحلیل هوشمند اخبار با Gemini + fallback rule-based
+# ECO Intelligence v5.1 — تحلیل هوشمند اخبار (Gemini + rule-based fallback)
 
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ from src.config import (
     AI_MODEL,
     AI_TEMPERATURE,
     GEMINI_API_KEY,
-    KEYWORDS_FA,
 )
 from src.models import NewsItem
 from src.utils import _utcnow
@@ -26,105 +25,109 @@ except Exception:
     log = logging.getLogger(__name__)
 
 
-# ─── rule-based fallback ──────────────────────────────────────────────────────
+# ─── rule-based تعاریف ────────────────────────────────────────────────────────
 
-_CRITICAL_FA = [
+_CRITICAL_KW = [
     "بحران", "فاجعه", "اضطرار", "مرگ", "کشته", "انفجار",
     "نشت نفت", "آتش‌سوزی بزرگ", "سیل بزرگ", "خشکسالی شدید",
+    "crisis", "disaster", "emergency", "catastrophe",
 ]
-_HIGH_FA = [
-    "آلودگی شدید", "هشدار", "خطر", "تخریب", "آلوده",
-    "بحرانی", "فوری", "اورژانس",
+_HIGH_KW = [
+    "آلودگی شدید", "هشدار", "خطر", "تخریب", "بحرانی", "اورژانس",
+    "warning", "alert", "severe", "critical",
 ]
-_NEGATIVE_FA = [
+_NEGATIVE_KW = [
     "آلودگی", "تخریب", "خشکسالی", "سیل", "آتش", "خطر",
-    "بحران", "کاهش", "نابودی", "مرگ",
+    "بحران", "کاهش", "نابودی", "مرگ", "آسیب",
+    "pollution", "destruction", "damage", "risk", "death",
 ]
-_POSITIVE_FA = [
+_POSITIVE_KW = [
     "بهبود", "احیا", "پاکسازی", "توسعه", "حفاظت", "موفق",
-    "دستاورد", "رشد", "ترمیم", "احیاء",
+    "دستاورد", "رشد", "ترمیم", "احیاء", "پیشرفت",
+    "improvement", "recovery", "restoration", "success", "achievement",
 ]
+_LOCAL_KW     = ["استان", "شهر", "منطقه", "شهرستان", "بخش", "روستا"]
+_NATIONAL_KW  = ["ایران", "تهران", "کشور", "ملی", "سراسر", "کشوری"]
+_INTL_KW      = ["جهان", "بین‌المللی", "global", "international", "world", "UN", "UNEP"]
 
 
-def _rule_based_analysis(item: NewsItem) -> NewsItem:
-    """تحلیل ساده مبتنی بر قانون — fallback وقتی AI در دسترس نیست."""
+# ─── rule-based fallback ──────────────────────────────────────────────────────
+
+def _rule_based(item: NewsItem) -> NewsItem:
+    """تحلیل ساده مبتنی بر قانون."""
     text = f"{item.title} {item.summary}".lower()
 
     # priority
-    if any(kw in text for kw in _CRITICAL_FA):
+    if any(kw.lower() in text for kw in _CRITICAL_KW):
         item.priority = "critical"
-    elif any(kw in text for kw in _HIGH_FA):
+    elif any(kw.lower() in text for kw in _HIGH_KW):
         item.priority = "high"
+    elif getattr(item, "keyword_score", 0) >= 5:
+        item.priority = "high"
+    elif getattr(item, "keyword_score", 0) >= 2:
+        item.priority = "medium"
     else:
-        # امتیاز کلیدواژه را در نظر بگیر
-        score = getattr(item, "keyword_score", 0)
-        if score >= 5:
-            item.priority = "high"
-        elif score >= 2:
-            item.priority = "medium"
-        else:
-            item.priority = "low"
+        item.priority = "low"
 
     # sentiment
-    neg_count = sum(1 for kw in _NEGATIVE_FA if kw in text)
-    pos_count = sum(1 for kw in _POSITIVE_FA if kw in text)
-    if neg_count > pos_count:
+    neg = sum(1 for kw in _NEGATIVE_KW if kw.lower() in text)
+    pos = sum(1 for kw in _POSITIVE_KW if kw.lower() in text)
+    if neg > pos:
         item.sentiment = "negative"
-    elif pos_count > neg_count:
+    elif pos > neg:
         item.sentiment = "positive"
     else:
         item.sentiment = "neutral"
 
     # geo_scope
-    national_kws = ["ایران", "تهران", "کشور", "ملی", "سراسر"]
-    local_kws    = ["استان", "شهر", "منطقه", "شهرستان"]
-    if any(kw in text for kw in local_kws):
-        item.geo_scope = "local"
-    elif any(kw in text for kw in national_kws):
-        item.geo_scope = "national"
-    else:
+    if any(kw in text for kw in _INTL_KW):
         item.geo_scope = "international"
+    elif any(kw in text for kw in _LOCAL_KW):
+        item.geo_scope = "local"
+    else:
+        item.geo_scope = "national"
 
     item.ai_analyzed = False
     return item
 
 
-# ─── Gemini AI analysis ───────────────────────────────────────────────────────
+# ─── Gemini AI ────────────────────────────────────────────────────────────────
 
 def _build_prompt(item: NewsItem) -> str:
-    return f"""تو یک سیستم تحلیل خبر محیط زیستی هستی. خبر زیر را تحلیل کن و خروجی را فقط به صورت JSON برگردان.
+    return f"""تو یک سیستم تحلیل خبر محیط‌زیستی هستی. خبر زیر را تحلیل کن.
+فقط یک JSON معتبر برگردان — بدون هیچ توضیح یا متن اضافه.
 
 عنوان: {item.title}
-خلاصه: {item.summary or '(بدون خلاصه)'}
+خلاصه: {item.summary or "(بدون خلاصه)"}
 منبع: {item.source_name}
 
-خروجی JSON با این فیلدها:
+فرمت خروجی (فقط JSON):
 {{
   "priority": "critical|high|medium|low",
   "sentiment": "positive|negative|neutral",
   "geo_scope": "local|national|international",
-  "summary_fa": "خلاصه فارسی یک جمله‌ای",
-  "keywords": ["کلیدواژه۱", "کلیدواژه۲"]
+  "summary_fa": "یک جمله خلاصه فارسی",
+  "keywords": ["کلیدواژه۱", "کلیدواژه۲", "کلیدواژه۳"]
 }}
 
-قوانین:
-- priority=critical: بحران، فاجعه، مرگ، نشت نفت
-- priority=high: آلودگی شدید، هشدار جدی، خطر بزرگ
-- priority=medium: اخبار عادی محیط زیست
-- priority=low: گزارش‌های اداری، آمار روتین
-- فقط JSON برگردان، هیچ توضیح اضافه‌ای نده"""
+تعریف priority:
+- critical: بحران، فاجعه، مرگ، نشت، انفجار
+- high: آلودگی شدید، هشدار جدی، خطر بزرگ
+- medium: اخبار عادی محیط‌زیست
+- low: گزارش اداری، آمار روتین"""
 
 
-def _parse_ai_response(text: str, item: NewsItem) -> NewsItem:
-    """پارس خروجی JSON از Gemini و اعمال روی item."""
+def _parse_response(text: str, item: NewsItem) -> NewsItem:
+    """پارس JSON از پاسخ Gemini."""
     try:
-        # استخراج JSON از متن (گاهی Gemini markdown اضافه می‌کند)
-        match = re.search(r'\{[^{}]+\}', text, re.DOTALL)
+        # استخراج JSON (ممکن است Gemini markdown code block اضافه کند)
+        match = re.search(r'\{[\s\S]*?\}', text)
         if not match:
             return item
+
         data = json.loads(match.group(0))
 
-        priority  = data.get("priority",  "medium")
+        priority  = data.get("priority", "medium")
         sentiment = data.get("sentiment", "neutral")
         geo_scope = data.get("geo_scope", "national")
         summary   = data.get("summary_fa", "")
@@ -141,12 +144,15 @@ def _parse_ai_response(text: str, item: NewsItem) -> NewsItem:
         item.priority  = priority
         item.sentiment = sentiment
         item.geo_scope = geo_scope
+
         if summary:
             item.summary = summary
-        if keywords and isinstance(keywords, list):
+
+        if isinstance(keywords, list) and keywords:
             existing = set(item.keywords or [])
-            existing.update(str(k) for k in keywords[:10])
+            existing.update(str(k).strip() for k in keywords[:10] if k)
             item.keywords = sorted(existing)
+
         item.ai_analyzed = True
 
     except Exception as e:
@@ -155,100 +161,88 @@ def _parse_ai_response(text: str, item: NewsItem) -> NewsItem:
     return item
 
 
-def _analyze_with_ai(item: NewsItem, client) -> NewsItem:
-    """ارسال یک خبر به Gemini و دریافت تحلیل."""
+def _analyze_one_with_ai(item: NewsItem, client) -> NewsItem:
+    """ارسال یک خبر به Gemini."""
     try:
-        prompt   = _build_prompt(item)
         response = client.models.generate_content(
             model=AI_MODEL,
-            contents=prompt,
+            contents=_build_prompt(item),
         )
-        text = response.text or ""
-        item = _parse_ai_response(text, item)
+        text = getattr(response, "text", "") or ""
+        return _parse_response(text, item)
     except Exception as e:
-        log.warning("خطای AI برای '%s': %s — fallback", item.title[:40], e)
-        item = _rule_based_analysis(item)
-    return item
+        log.warning("خطای AI برای '%s': %s", item.title[:40], e)
+        return _rule_based(item)
 
 
-# ─── usage tracking integration ───────────────────────────────────────────────
-
-def _get_token_count(response) -> int:
-    """استخراج تعداد توکن از response metadata."""
-    try:
-        meta = response.usage_metadata
-        return (
-            getattr(meta, "prompt_token_count",      0) +
-            getattr(meta, "candidates_token_count",  0)
-        )
-    except Exception:
-        return 0
-
-
-# ─── main analyzer ────────────────────────────────────────────────────────────
+# ─── main ─────────────────────────────────────────────────────────────────────
 
 def analyze_items(
-    items: List[NewsItem],
+    items:         List[NewsItem],
     usage_tracker=None,
 ) -> List[NewsItem]:
     """
-    تحلیل هوشمند لیستی از اخبار.
+    تحلیل لیستی از اخبار.
 
-    اگر GEMINI_API_KEY موجود باشد و usage_tracker بودجه داشته باشد،
-    از AI استفاده می‌شود؛ در غیر این صورت rule-based fallback.
+    اگر GEMINI_API_KEY موجود باشد و بودجه کافی وجود داشته باشد
+    از AI استفاده می‌شود، در غیر این صورت rule-based fallback.
 
     Returns
     -------
-    List[NewsItem] — همه آیتم‌های ورودی با فیلدهای تحلیل پر شده
+    List[NewsItem] — همه آیتم‌ها با فیلدهای تحلیل پر شده
     """
     if not items:
         return []
 
-    analyzed: List[NewsItem] = []
-    ai_client = None
-
     # تلاش برای اتصال به Gemini
+    ai_client = None
     if GEMINI_API_KEY:
         try:
             from google import genai
             ai_client = genai.Client(api_key=GEMINI_API_KEY)
-            log.info("اتصال به Gemini برقرار شد — مدل: %s", AI_MODEL)
+            log.info("اتصال به Gemini — مدل: %s", AI_MODEL)
         except Exception as e:
-            log.warning("اتصال به Gemini ناموفق: %s — fallback به rule-based", e)
-            ai_client = None
-    else:
-        log.warning("GEMINI_API_KEY تنظیم نشده — fallback به rule-based")
+            log.warning("اتصال به Gemini ناموفق: %s — rule-based", e)
 
-    total       = len(items)
-    ai_count    = 0
-    rule_count  = 0
+    analyzed: List[NewsItem] = []
+    ai_count   = 0
+    rule_count = 0
+    total      = len(items)
 
     for idx, item in enumerate(items):
         try:
-            if ai_client and (usage_tracker is None or usage_tracker.has_budget_for_run()):
-                item = _analyze_with_ai(item, ai_client)
+            use_ai = (
+                ai_client is not None and
+                (usage_tracker is None or usage_tracker.has_budget_for_run())
+            )
+
+            if use_ai:
+                item = _analyze_one_with_ai(item, ai_client)
                 if item.ai_analyzed:
                     ai_count += 1
-                    # ثبت مصرف توکن (تخمین: هر خبر ~300 توکن)
+                    # ثبت تخمین مصرف توکن
                     if usage_tracker:
                         try:
-                            usage_tracker.record_usage(300)
+                            usage_tracker.record_usage(350)
                         except Exception:
                             pass
                 else:
                     rule_count += 1
             else:
-                item = _rule_based_analysis(item)
+                item = _rule_based(item)
                 rule_count += 1
 
         except Exception as e:
             log.error("خطا در تحلیل خبر %d/%d: %s", idx + 1, total, e)
-            item = _rule_based_analysis(item)
+            try:
+                item = _rule_based(item)
+            except Exception:
+                pass
             rule_count += 1
 
         analyzed.append(item)
 
-        # تأخیر کوچک بین درخواست‌های AI
+        # تأخیر کوچک بین درخواست‌های AI برای جلوگیری از rate limit
         if ai_client and idx < total - 1:
             time.sleep(0.3)
 
