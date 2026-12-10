@@ -1,25 +1,4 @@
 {
   "schema_version": "5.1",
-  "last_updated_utc": "2026-12-10T09:35:31Z",
-  "buckets": {
-    "1405/09/19": {
-      "date_shamsi": "1405/09/19",
-      "date_utc": "2026-12-10",
-      "calls_analysis": 0,
-      "calls_summary": 0,
-      "calls_report": 0,
-      "calls_sentiment": 30,
-      "calls_total": 30,
-      "calls_failed": 30,
-      "tokens_in": 0,
-      "tokens_out": 0,
-      "tokens_total": 0,
-      "cost_usd": 0.0,
-      "quota_exceeded_count": 0,
-      "rate_limit_count": 0,
-      "error_count": 30,
-      "first_call_utc": "2026-12-10T09:35:29Z",
-      "last_call_utc": "2026-12-10T09:35:31Z"
-    }
-  }
+  "buckets": {}
 }
