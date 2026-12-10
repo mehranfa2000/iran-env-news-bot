@@ -1,7 +1,7 @@
 {
   "schema_version": "5.1",
-  "count": 2,
-  "saved_utc": "2026-12-10T09:35:31.859796+00:00",
+  "count": 4,
+  "saved_utc": "2026-12-10T09:45:35.297532+00:00",
   "clusters": {
     "cluster_001": {
       "cluster_id": "cluster_001",
@@ -28,6 +28,34 @@
       ],
       "created_utc": "2026-12-10T09:35:31.855396+00:00",
       "last_seen_utc": "2026-12-10T09:35:31.855396+00:00",
+      "total_count": 1,
+      "status": "active"
+    },
+    "cluster_003": {
+      "cluster_id": "cluster_003",
+      "label": "پسماند",
+      "keywords": [
+        "پسماند"
+      ],
+      "item_uids": [
+        "d1bdccf10d27a924"
+      ],
+      "created_utc": "2026-12-10T09:45:35.294798+00:00",
+      "last_seen_utc": "2026-12-10T09:45:35.294798+00:00",
+      "total_count": 1,
+      "status": "active"
+    },
+    "cluster_004": {
+      "cluster_id": "cluster_004",
+      "label": "پسماند",
+      "keywords": [
+        "پسماند"
+      ],
+      "item_uids": [
+        "f93bfb64a1e73943"
+      ],
+      "created_utc": "2026-12-10T09:45:35.295601+00:00",
+      "last_seen_utc": "2026-12-10T09:45:35.295601+00:00",
       "total_count": 1,
       "status": "active"
     }

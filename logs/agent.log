@@ -2191,3 +2191,174 @@ TypeError: log_pipeline_end() got an unexpected keyword argument 'duration'
 2026-12-10T09:35:32Z | DEBUG    | httpcore2.connection     | _trace.py:45 | close.complete
 2026-12-10T09:35:32Z | DEBUG    | httpcore2.connection     | _trace.py:45 | close.started
 2026-12-10T09:35:32Z | DEBUG    | httpcore2.connection     | _trace.py:45 | close.complete
+2026-12-10T09:45:06Z | DEBUG    | root                     | logging_setup.py:450 | ✅ logging راه‌اندازی شد — file=DEBUG console=INFO file_path=/home/runner/work/iran-env-news-bot/iran-env-news-bot/logs/agent.log
+2026-12-10T09:45:06Z | INFO     | main                     | main.py:259 | ════════════════════════════════════════════════════════════
+2026-12-10T09:45:06Z | INFO     | main                     | main.py:260 | ▶ سازمان حفاظت محیط زیست — پایش ساعتی شروع شد
+2026-12-10T09:45:06Z | INFO     | main                     | main.py:261 | ════════════════════════════════════════════════════════════
+2026-12-10T09:45:06Z | INFO     | main                     | logging_setup.py:622 | ============================================================
+2026-12-10T09:45:06Z | INFO     | main                     | logging_setup.py:623 | 🚀 شروع pipeline — run_id=743484c1
+2026-12-10T09:45:06Z | INFO     | main                     | logging_setup.py:624 | 🕐 زمان: 2026-12-10 13:15:06 تهران / 2026-12-10T09:45:06Z UTC
+2026-12-10T09:45:06Z | INFO     | main                     | logging_setup.py:629 | ============================================================
+2026-12-10T09:45:06Z | WARNING  | src.collector            | collector.py:386 | Feed failed: تسنیم | ConnectionError: HTTPSConnectionPool(host='www.tasnimnews.com', port=443): Max retries exceeded with url: /fa/rss/ (Caused by NameResolutionError("<urllib3.connection.HTTPSConnection object at 0x745eac033b90>: Failed to resolve 'www.tasnimnews.com' ([Errno -2] Name or service not known)"))
+2026-12-10T09:45:06Z | WARNING  | src.collector            | collector.py:386 | Feed failed: خبرگزاری محیط زیست ایران | ConnectionError: HTTPSConnectionPool(host='www.ien.ir', port=443): Max retries exceeded with url: /rss.xml (Caused by NameResolutionError("<urllib3.connection.HTTPSConnection object at 0x745eac030b90>: Failed to resolve 'www.ien.ir' ([Errno -2] Name or service not known)"))
+2026-12-10T09:45:06Z | WARNING  | src.collector            | collector.py:386 | Feed failed: محیط‌بان | ConnectionError: HTTPSConnectionPool(host='www.mohitban.ir', port=443): Max retries exceeded with url: /feed (Caused by NameResolutionError("<urllib3.connection.HTTPSConnection object at 0x745eac154050>: Failed to resolve 'www.mohitban.ir' ([Errno -2] Name or service not known)"))
+2026-12-10T09:45:06Z | WARNING  | src.collector            | collector.py:386 | Feed failed: خبر جنوب | ConnectionError: HTTPSConnectionPool(host='www.khabarjonoob.ir', port=443): Max retries exceeded with url: /feed (Caused by NameResolutionError("<urllib3.connection.HTTPSConnection object at 0x745eac053e50>: Failed to resolve 'www.khabarjonoob.ir' ([Errno -2] Name or service not known)"))
+2026-12-10T09:45:07Z | WARNING  | src.collector            | collector.py:386 | Feed failed: نسیم خوزستان | ConnectionError: HTTPSConnectionPool(host='nasimekh.ir', port=443): Max retries exceeded with url: /feed (Caused by NameResolutionError("<urllib3.connection.HTTPSConnection object at 0x745eac05bad0>: Failed to resolve 'nasimekh.ir' ([Errno -2] Name or service not known)"))
+2026-12-10T09:45:07Z | WARNING  | src.collector            | collector.py:386 | Feed failed: آذرخبر | ConnectionError: HTTPSConnectionPool(host='azarkhabar.com', port=443): Max retries exceeded with url: /feed (Caused by NameResolutionError("<urllib3.connection.HTTPSConnection object at 0x745eac157e10>: Failed to resolve 'azarkhabar.com' ([Errno -2] Name or service not known)"))
+2026-12-10T09:45:07Z | WARNING  | src.collector            | collector.py:386 | Feed failed: گیلان ما | ConnectionError: HTTPSConnectionPool(host='gilanema.com', port=443): Max retries exceeded with url: /feed (Caused by NameResolutionError("<urllib3.connection.HTTPSConnection object at 0x745eac053e10>: Failed to resolve 'gilanema.com' ([Errno -2] Name or service not known)"))
+2026-12-10T09:45:07Z | WARNING  | src.collector            | collector.py:386 | Feed failed: فارس | SSLError: HTTPSConnectionPool(host='www.farsnews.ir', port=443): Max retries exceeded with url: /rss (Caused by SSLError(SSLCertVerificationError(1, "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismatch, certificate is not valid for 'www.farsnews.ir'. (_ssl.c:1018)")))
+2026-12-10T09:45:07Z | WARNING  | src.collector            | collector.py:386 | Feed failed: خراسان | HTTPError: 404 Client Error: Not Found for url: https://khorasannews.com/feed
+2026-12-10T09:45:07Z | WARNING  | src.collector            | collector.py:386 | Feed failed: UNEP | HTTPError: 404 Client Error: Not Found for url: https://www.unep.org/rss.xml
+2026-12-10T09:45:26Z | WARNING  | src.collector            | collector.py:386 | Feed failed: پایگاه خبری سازمان محیط زیست | ConnectTimeout: HTTPSConnectionPool(host='www.doe.ir', port=443): Max retries exceeded with url: /portal/home/?rss/1960516/1960574 (Caused by ConnectTimeoutError(<urllib3.connection.HTTPSConnection object at 0x745eac149a90>, 'Connection to www.doe.ir timed out. (connect timeout=20)'))
+2026-12-10T09:45:35Z | INFO     | src.collector            | collector.py:407 | Collector done | feeds=17 ok=6 failed=11 | articles=170 | image_enriched=7 | duration=28.75s
+2026-12-10T09:45:35Z | INFO     | main                     | main.py:66 | Collector: feeds=17 ok=6 fail=11 | raw=170
+2026-12-10T09:45:35Z | DEBUG    | src.source_health        | source_health.py:156 | SourceHealth: 0 رکورد بارگذاری شد.
+2026-12-10T09:45:35Z | DEBUG    | src.source_health        | source_health.py:365 | SourceHealth prune: {'sources': 0, 'removed_events': 0}
+2026-12-10T09:45:35Z | INFO     | src.filter               | filter.py:377 | Filter done | raw=170 passed=57 rejected=113 critical=25 org_related=0
+2026-12-10T09:45:35Z | INFO     | main                     | main.py:116 | Filter: raw=0 passed=57 rejected=113
+2026-12-10T09:45:35Z | DEBUG    | src.usage                | usage.py:779 | UsageTracker singleton ایجاد شد.
+2026-12-10T09:45:35Z | DEBUG    | src.usage                | usage.py:183 | usage: 1 bucket بارگذاری شد از /home/runner/work/iran-env-news-bot/iran-env-news-bot/data/usage.json
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | WARNING  | src.usage                | usage.py:434 | usage: سهمیه روزانه تمام شده — call_type=sentiment used=30
+2026-12-10T09:45:35Z | INFO     | src.analyzer             | analyzer.py:439 | Analyzer done | analyzed=57 | sentiments={'positive': 15, 'negative': 9, 'neutral': 33, '': 0} | geo={'national': 38, 'provincial': 0, 'international': 19, '': 0} | priority={'critical': 25, 'high': 3, 'medium': 17, 'low': 12, '': 0}
+2026-12-10T09:45:35Z | INFO     | main                     | main.py:130 | Analyzer: analyzed=57 | sentiment={}
+2026-12-10T09:45:35Z | DEBUG    | src.topic_tracker        | topic_tracker.py:251 | TopicTracker: 2 خوشه بارگذاری شد
+2026-12-10T09:45:35Z | INFO     | src.topic_tracker        | topic_tracker.py:619 | TopicTracker: 4 خوشه فعال | 2 خوشه به‌روز شد
+2026-12-10T09:45:35Z | INFO     | src.storage              | storage.py:190 | news.json با فرمت قدیمی (list) شناسایی شد — migrate می‌شود.
+2026-12-10T09:45:35Z | INFO     | src.storage              | storage.py:207 | news.json بارگذاری شد: 624 خبر | 0 رد شد.
+2026-12-10T09:45:35Z | DEBUG    | src.storage              | storage.py:234 | run_stats.json: 0 اجرا بارگذاری شد.
+2026-12-10T09:45:35Z | DEBUG    | src.storage              | storage.py:334 | news.json ذخیره شد: 681 خبر
+2026-12-10T09:45:35Z | INFO     | main                     | main.py:164 | Storage: added=57 dupes=0 | total=681
+2026-12-10T09:45:35Z | INFO     | src.sender               | sender.py:356 | Sender: شروع ارسال 57 خبر
+2026-12-10T09:45:35Z | WARNING  | src.sender               | sender.py:283 | Sender: TG API error — error_code=400 | Bad Request: failed to get HTTP URL content
+2026-12-10T09:45:35Z | INFO     | src.sender               | sender.py:317 | Sender: sendPhoto failed (error_code=400 | Bad Request: failed to get HTTP URL content) — fallback به sendMessage
+2026-12-10T09:45:36Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=1ac849c8706d841c | امیرسیاری: دفاع از تمامیت ارضی و استقلال کشور مأموریت اصلی…
+2026-12-10T09:45:38Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=8b6a3e08659e3ca8 | بیجار با ۳۶ پروژه فعال در مسیر توسعه و اشتغال‌زایی
+2026-12-10T09:45:40Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=bfd3f666623da95e | طرح ساماندهی محوطه ۱۴ هکتاری گنبد سلطانیه تصویب شد
+2026-12-10T09:45:42Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=8f44c520c213b5e2 | خاکسپاری پیکر شهید مسلم نوروزی در حاجی آباد هرمزگان
+2026-12-10T09:45:44Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=b2d4e0a37218cbf7 | جان باختن سه نفر در پی ریزش آوار در غزه
+2026-12-10T09:45:45Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=b1c064bdc4ee5ebb | دمای هوای زنجان طی روزهای آینده روند افزایشی دارد
+2026-12-10T09:45:47Z | WARNING  | src.sender               | sender.py:283 | Sender: TG API error — error_code=400 | Bad Request: failed to get HTTP URL content
+2026-12-10T09:45:47Z | INFO     | src.sender               | sender.py:317 | Sender: sendPhoto failed (error_code=400 | Bad Request: failed to get HTTP URL content) — fallback به sendMessage
+2026-12-10T09:45:48Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=06614c1e6f569963 | رزمایش زمستانی پلیس راهور و راه در استان گیلان
+2026-12-10T09:45:50Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=991a642d1f31ee4f | غیرحضوری شدن مراکز آموزشی کرمانشاه تا پایان آذرماه
+2026-12-10T09:45:52Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=625df23d6e65b3a2 | آماده‌باش ۲ هزار نیروی عملیاتی برای طرح زمستانی در قزوین
+2026-12-10T09:45:54Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=05d4a318c5a5ef24 | زنجیرچرخ در تمام محورهای کشور الزامی شد
+2026-12-10T09:45:56Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=7af0d19a76379b88 | استاندار فارس:مدیریت زمستانی جاده‌ها با توجه به شرایط جوی…
+2026-12-10T09:45:57Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=183ade860c0c129d | آغاز رزمایش طرح ترافیکی ویژه زمستان ۱۴۰۵ در استان کرمانشاه
+2026-12-10T09:45:59Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=8a8835f638ef6939 | ابتکار بغداد می‌تواند بن‌بست مذاکرات ایران و آمریکا را…
+2026-12-10T09:46:01Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=cbe6e2566f8977e7 | دمای هوای «مارگون» کهگیلویه وبویراحمد به ۷.۱ درجه زیر صفر…
+2026-12-10T09:46:03Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=837f6cf77c8926ac | استاندار کرمان بر تقویت فرهنگ نقد در دانشگاه‌ها تاکید کرد
+2026-12-10T09:46:05Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=166cb8c4e9f65102 | تمام مدارس و دانشگاه‌های استان کرمانشاه تا پایان آذرماه…
+2026-12-10T09:46:07Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=9a06aa06fb35726b | جبران کمبود معلم در خوزستان با تقویت ظرفیت دانشگاه فرهنگیان
+2026-12-10T09:46:09Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=8e3672d155997db2 | تامین ۱۰ درصد برق آب منطقه‌ای هرمزگان از انرژی خورشیدی
+2026-12-10T09:46:11Z | INFO     | src.sender               | sender.py:277 | Sender: 429 rate limit — sleep 26s (try 1/5)
+2026-12-10T09:46:37Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=05748904c7d1e3de | فیلم | «رزمایش انتظامی ترافیکی ویژه طرح زمستانی» در سمنان
+2026-12-10T09:46:39Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=cbcd63d9247a6135 | نتانیاهو: برای حفاظت از اسرائیل حکومت ایران باید سرنگون شود
+2026-12-10T09:46:41Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=3744abf387fb472c | چگونه ناپدید شدن آگاتا کریستی به بزرگ‌ترین معمای زندگی او…
+2026-12-10T09:46:43Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=0f8eaad4179c3451 | پلیس بریتانیا تحقیقات درباره چهار بازداشت‌شده مرتبط با…
+2026-12-10T09:46:45Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=12b3617228e01139 | بحران انرژی در ایران؛ تعطیلی سراسری برای صرفه‌جویی در مصرف…
+2026-12-10T09:46:47Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=1b29daa674874caa | آنچه گذشت؛‌ سپاه از افزایش تولید موشک در ایران خبر داد
+2026-12-10T09:46:49Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=72f4ead4d982d9ec | آمادگی پنتاگون برای خروج نیروها از اروپا و توقف کمک‌ها به…
+2026-12-10T09:46:51Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=c2ea78b5d42dd56b | محاسبه‌گر تورم مواد غذایی؛ حساب کنید هزینه سبد خرید شما تا…
+2026-12-10T09:46:53Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=b764bc70a3db3bf9 | از مجتبی خامنه‌ای و قدرت سپاه تا مجادله دیپلماتیک با…
+2026-12-10T09:46:54Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=4ebd1527139f2a8b | روایت سوری‌ها دو سال پس از سقوط اسد؛ «فقط می‌خواهیم…
+2026-12-10T09:46:56Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=ab4dc177b1e40b8b | بایدن در کتاب تازه‌اش چگونه پوتین، زلنسکی، ترامپ و…
+2026-12-10T09:46:58Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=f18f960bd393d1fa | هوش مصنوعی به بی‌بی‌سی آموزش داد چگونه بمب بسازد و آن را…
+2026-12-10T09:47:00Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=bcb058b368727439 | از جفر و رمل خامنه‌ای تا انگشتر باطل‌السحر وزیر اطلاعات؛…
+2026-12-10T09:47:02Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=560525b3d7935a62 | اجرای طرح ویژه توسعه سلطانیه با محوریت میراث جهانی، توسعه…
+2026-12-10T09:47:04Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=d1bdccf10d27a924 | شیوه طعمه‌گذاری برای موش‌ها بازنگری می شود
+2026-12-10T09:47:06Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=93647d50974991d4 | کاهش دما در خوزستان تا فردا ادامه دارد
+2026-12-10T09:47:08Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=dfde6bd7a1c1f5a1 | تعطیلی ادارات و مجازی شدن مدارس و دانشگاه‌های فارس در روز…
+2026-12-10T09:47:10Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=ba30112b078d8716 | تداوم پایداری جوی در زنجان تا اواسط هفته آینده/ زنجان…
+2026-12-10T09:47:12Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=c09b9750ac6e5285 | بندرگز رکورددار بارندگی گلستان شد/ درازنو و خوش‌ییلاق…
+2026-12-10T09:47:14Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=9c33e1865e263418 | دانشگاه مدرک می‌دهد، بازار کار ناامیدی؛ چرا برخی نخبگان…
+2026-12-10T09:47:16Z | INFO     | src.sender               | sender.py:277 | Sender: 429 rate limit — sleep 23s (try 1/5)
+2026-12-10T09:47:39Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=f93bfb64a1e73943 | ۳ مصدوم در برخورد پراید با خودروی حمل پسماند در اهواز
+2026-12-10T09:47:41Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=1846877394993c1c | کاله مازندران در جدال صدرنشینی به دنبال چهارمین برد متوالی
+2026-12-10T09:47:43Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=53b3c33f14401497 | حملات هوایی عربستان به استان‌های حجه و صنعا
+2026-12-10T09:47:45Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=9305771fbb7722c9 | ۴۰۰ میلیارد تومان برای ساماندهی مجموعه گنبد سلطانیه…
+2026-12-10T09:47:47Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=91a501a8a376f381 | مصائب غزه؛ باران، سرما، آبگرفتگی چادرها و فروریختن آوار
+2026-12-10T09:47:49Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=1c589f30feba6e93 | انتشار جهانی کربن از سوخت‌های فسیلی رکورد زد
+2026-12-10T09:47:51Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=299a1670c93e1b41 | یخبندان کرمانشاه تا جمعه ادامه دارد/ ثبت دمای ۱۱ درجه زیر…
+2026-12-10T09:47:53Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=ecd2d8766335f206 | تعطیلی مدارس و دانشگاه‌های یک استان دیگر تا پایان آذرماه
+2026-12-10T09:47:55Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=215b2e0a86800709 | هشدار سازمان ملل درباره آینده هوش مصنوعی
+2026-12-10T09:47:57Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=3d082730a8bb08d0 | رولزرویس گوست یا میباخ S 680 | دوئل غول‌های تشریفاتی V12
+2026-12-10T09:47:58Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=ad4ed2b918329f1a | «کیت بومی ژنتیکی» ابزار تازه شناسایی اجساد مجهول‌الهویه
+2026-12-10T09:48:01Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=07308f4e35d3a5a8 | تصمیم فدرال رزرو چگونه می‌تواند بر تقاضای تتر اثر بگذارد؟
+2026-12-10T09:48:03Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=c4161e2df80bbb10 | سپیده قلیان به دویچه‌ وله: هیچ‌کس از خشونت جمهوری اسلامی…
+2026-12-10T09:48:05Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=b58cb2f217a52dbb | سفر عراقچی به عراق؛ از طرح صلح بغداد تا فشار بر مرزها
+2026-12-10T09:48:07Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=15dd7af19bffe485 | انتخاب نخست‌وزیر آف‌د در آلمان؛ واکنش‌های تند داخلی و خارجی
+2026-12-10T09:48:09Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=265c0a273e815503 | گزارش سی‌ان‌ان از طراح حملات نافرجام ایران در خاک اروپا
+2026-12-10T09:48:11Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=7a2537d5be15213c | سوریه دو سال پس از سرنگونی اسد کجا ایستاده است؟
+2026-12-10T09:48:13Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=3c2328a72fbcc495 | کاریکاتور هفته
+2026-12-10T09:48:15Z | INFO     | src.sender               | sender.py:330 | Sender: ✅ ارسال موفق | uid=111385ad5529a32d | دیدار ملونی و لوپن همزمان با تلاش راست‌گراها برای افزایش…
+2026-12-10T09:48:15Z | INFO     | src.sender               | sender.py:373 | Sender: پایان ارسال | موفق=57 | ناموفق=0 | از 57
+2026-12-10T09:48:15Z | INFO     | main                     | main.py:177 | Sender: sent_ok=57 sent_fail=0
+2026-12-10T09:48:15Z | DEBUG    | src.storage              | storage.py:334 | news.json ذخیره شد: 681 خبر
+2026-12-10T09:48:16Z | INFO     | src.sender               | sender.py:277 | Sender: 429 rate limit — sleep 25s (try 1/5)
+2026-12-10T09:49:02Z | INFO     | src.sender               | sender.py:277 | Sender: 429 rate limit — sleep 41s (try 1/5)
+2026-12-10T09:49:45Z | INFO     | src.alerts               | alerts.py:578 | Alerts: critical=25 src_down=0 src_deg=0 quota=True fail=False spike=False
+2026-12-10T09:49:45Z | INFO     | main                     | main.py:204 | Alerts: {'critical_news': 25, 'source_down': 0, 'source_degraded': 0, 'quota_low': True, 'pipeline_fail': False, 'neg_spike': False}
+2026-12-10T09:49:45Z | INFO     | src.storage              | storage.py:386 | prune_news: 1 خبر قدیمی حذف شد.
+2026-12-10T09:49:45Z | INFO     | src.storage              | storage.py:392 | prune_all: news=1 | seen_uids=0 پاک شد.
+2026-12-10T09:49:45Z | INFO     | main                     | main.py:212 | Prune: {'news_pruned': 1, 'seen_uids_pruned': 0}
+2026-12-10T09:49:45Z | INFO     | main                     | main.py:230 | RunStats ذخیره شد: 743484c1
+2026-12-10T09:49:45Z | WARNING  | main                     | main.py:244 | log_pipeline_end خطا: log_pipeline_end() takes 4 positional arguments but 5 were given
+2026-12-10T09:49:45Z | INFO     | main                     | main.py:245 | Pipeline تمام شد | status=RunStatus.PARTIAL | new=57 | sent=57
+2026-12-10T09:49:45Z | INFO     | main                     | main.py:270 | ✅ Pipeline با موفقیت تمام شد | 1405/09/19 — 13:19
