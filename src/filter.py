@@ -1,160 +1,107 @@
 # src/filter.py
-# ECO INTELLIGENCE v5.1 — فیلتر کلیدواژه و امتیازدهی
+# ECO Intelligence v5.1 — فیلتر کلیدواژه‌ای اخبار
 
 from __future__ import annotations
 
-import logging
-from typing import List
+import re
+from typing import List, Tuple
 
 from src.config import (
-    FILTER_MIN_SCORE,
-    FILTER_KEYWORDS_BOOST,
-    KEYWORDS_ENVIRONMENT_FA,
-    KEYWORDS_ENVIRONMENT_EN,
-    KEYWORDS_NEGATIVE_FA,
-    PIPELINE_PRIORITY_HIGH_SCORE,
-    PIPELINE_PRIORITY_MED_SCORE,
+    KEYWORDS_EN,
+    KEYWORDS_FA,
+    MIN_KEYWORD_SCORE,
 )
 from src.models import NewsItem
-from src.utils import normalize_persian
 
-log = logging.getLogger("eco.pipeline.filter")
+try:
+    from src.logging_setup import setup_pipeline_logger
+    log = setup_pipeline_logger()
+except Exception:
+    import logging
+    log = logging.getLogger(__name__)
 
 
-# ══════════════════════════════════════════════════════════════════════
-#  تابع اصلی
-# ══════════════════════════════════════════════════════════════════════
+# ─── keyword scoring ──────────────────────────────────────────────────────────
+
+def _build_pattern(keywords: list[str]) -> re.Pattern:
+    """ساخت regex از لیست کلیدواژه‌ها — case-insensitive."""
+    escaped = [re.escape(kw) for kw in sorted(keywords, key=len, reverse=True)]
+    return re.compile("|".join(escaped), re.IGNORECASE)
+
+
+_PATTERN_FA = _build_pattern(KEYWORDS_FA)
+_PATTERN_EN = _build_pattern(KEYWORDS_EN)
+
+
+def _score_item(item: NewsItem) -> Tuple[int, List[str]]:
+    """
+    محاسبه امتیاز کلیدواژه برای یک خبر.
+
+    Returns
+    -------
+    (score, matched_keywords)
+    """
+    text = " ".join(filter(None, [
+        item.title,
+        item.summary,
+        item.full_text,
+    ]))
+
+    if not text.strip():
+        return 0, []
+
+    matched: set[str] = set()
+
+    # کلیدواژه‌های فارسی
+    for m in _PATTERN_FA.finditer(text):
+        matched.add(m.group(0).strip())
+
+    # کلیدواژه‌های انگلیسی
+    for m in _PATTERN_EN.finditer(text):
+        matched.add(m.group(0).strip())
+
+    return len(matched), sorted(matched)
+
+
+# ─── main filter ──────────────────────────────────────────────────────────────
 
 def filter_items(items: List[NewsItem]) -> List[NewsItem]:
     """
-    خبرها را بر اساس کلیدواژه امتیازدهی و فیلتر می‌کند.
+    فیلتر کردن اخبار بر اساس امتیاز کلیدواژه.
 
-    مراحل:
-      1. امتیازدهی کلیدواژه مثبت (فارسی + انگلیسی)
-      2. کسر امتیاز کلیدواژه منفی
-      3. اعمال weight_boost منبع
-      4. حذف خبرهایی که زیر FILTER_MIN_SCORE هستند
-      5. تعیین سطح اولویت
+    فقط خبرهایی که امتیاز >= MIN_KEYWORD_SCORE دارند پذیرفته می‌شوند.
+    امتیاز و کلیدواژه‌های یافت‌شده در item ذخیره می‌شوند.
 
-    Returns:
-        لیست NewsItem فیلترشده — مرتب بر اساس امتیاز نزولی
+    Returns
+    -------
+    List[NewsItem] — اخبار پذیرفته‌شده
     """
-    if not items:
-        return []
-
-    scored:   List[NewsItem] = []
+    accepted: List[NewsItem] = []
     rejected: int = 0
 
     for item in items:
-        score = _score_item(item)
+        score, matched_kws = _score_item(item)
+        item.keyword_score = score
 
-        if score < FILTER_MIN_SCORE:
+        if score >= MIN_KEYWORD_SCORE:
+            # کلیدواژه‌های یافت‌شده را به item اضافه می‌کنیم
+            if matched_kws:
+                existing = set(item.keywords or [])
+                existing.update(matched_kws)
+                item.keywords = sorted(existing)
+            accepted.append(item)
+        else:
             rejected += 1
-            log.debug("رد شد (%.1f): %s", score, item.title[:60])
-            continue
-
-        item.keyword_score  = round(score, 2)
-        item.priority_score = round(
-            _calc_priority(score, item.priority_score or 1.0), 2
-        )
-        scored.append(item)
-
-    # مرتب‌سازی نزولی بر اساس priority_score
-    scored.sort(key=lambda x: x.priority_score or 0, reverse=True)
 
     log.info(
         "فیلتر: %d پذیرفته | %d رد شد | از مجموع %d",
-        len(scored), rejected, len(items),
+        len(accepted), rejected, len(items),
     )
-    return scored
+
+    return accepted
 
 
-# ══════════════════════════════════════════════════════════════════════
-#  امتیازدهی
-# ══════════════════════════════════════════════════════════════════════
-
-def _score_item(item: NewsItem) -> float:
-    """امتیاز کلیدواژه یک NewsItem را حساب می‌کند."""
-
-    # متن ترکیبی برای جستجو
-    text = _build_search_text(item)
-
-    score = 0.0
-
-    # ── کلیدواژه‌های مثبت فارسی ───────────────────────────────────────
-    for kw in KEYWORDS_ENVIRONMENT_FA:
-        if normalize_persian(kw).lower() in text:
-            score += FILTER_KEYWORDS_BOOST
-
-    # ── کلیدواژه‌های مثبت انگلیسی ────────────────────────────────────
-    for kw in KEYWORDS_ENVIRONMENT_EN:
-        if kw.lower() in text:
-            score += FILTER_KEYWORDS_BOOST * 0.8   # وزن کمتر برای انگلیسی
-
-    # ── کلیدواژه‌های منفی ────────────────────────────────────────────
-    for kw in KEYWORDS_NEGATIVE_FA:
-        if normalize_persian(kw).lower() in text:
-            score -= 2.0
-
-    # ── بونوس منابع تخصصی (geo_scope) ───────────────────────────────
-    if item.geo_scope == "national":
-        score += 0.5
-    elif item.geo_scope == "provincial":
-        score += 0.3
-
-    # ── بونوس زبان ────────────────────────────────────────────────────
-    if item.language == "fa":
-        score += 0.5
-
+def score_item(item: NewsItem) -> int:
+    """امتیاز کلیدواژه یک خبر را برمی‌گرداند (برای استفاده خارجی)."""
+    score, _ = _score_item(item)
     return score
-
-
-def _build_search_text(item: NewsItem) -> str:
-    """متن ترکیبی عنوان + خلاصه + دسته‌بندی برای جستجوی کلیدواژه."""
-    parts = [
-        normalize_persian(item.title   or "").lower(),
-        normalize_persian(item.summary or "").lower(),
-        " ".join(item.category or []).lower(),
-    ]
-    return " ".join(p for p in parts if p)
-
-
-def _calc_priority(keyword_score: float, weight_boost: float) -> float:
-    """
-    امتیاز اولویت نهایی را از keyword_score و weight_boost حساب می‌کند.
-
-    فرمول: keyword_score × weight_boost
-    سقف: ۱۰.۰
-    """
-    return min(keyword_score * weight_boost, 10.0)
-
-
-# ══════════════════════════════════════════════════════════════════════
-#  توابع کمکی
-# ══════════════════════════════════════════════════════════════════════
-
-def get_high_priority(items: List[NewsItem]) -> List[NewsItem]:
-    """خبرهای با اولویت بالا را برمی‌گرداند."""
-    return [
-        x for x in items
-        if (x.priority_score or 0) >= PIPELINE_PRIORITY_HIGH_SCORE
-    ]
-
-
-def get_medium_priority(items: List[NewsItem]) -> List[NewsItem]:
-    """خبرهای با اولویت متوسط را برمی‌گرداند."""
-    return [
-        x for x in items
-        if PIPELINE_PRIORITY_MED_SCORE
-        <= (x.priority_score or 0)
-        < PIPELINE_PRIORITY_HIGH_SCORE
-    ]
-
-
-def priority_label(score: float) -> str:
-    """برچسب متنی اولویت را برمی‌گرداند."""
-    if score >= PIPELINE_PRIORITY_HIGH_SCORE:
-        return "🔴 بالا"
-    if score >= PIPELINE_PRIORITY_MED_SCORE:
-        return "🟡 متوسط"
-    return "🟢 پایین"
