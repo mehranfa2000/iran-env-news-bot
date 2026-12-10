@@ -1,457 +1,517 @@
+# src/sender.py
+# -*- coding: utf-8 -*-
 """
-sender.py — ارسال خبر به تلگرام و بله
-نسخه: 4.2.0
+Sender (v5.1)
+-------------
+وظیفه: ارسال NewsItem های تأیید‌شده به کانال/گروه تلگرام.
 
-تغییرات v4.2:
-- caption به‌درستی ≤ 1024 کاراکتر (تلگرام limit)
-  با کوتاه‌کردن هوشمند بدون شکستن HTML tags
-- Retry با Exponential Backoff برای هر platform
-- مدیریت صحیح HTTP 429 (Rate Limit) با retry_after
-- اعتبارسنجی URL تصویر قبل از sendPhoto
-- Fallback: sendPhoto → sendMessage
-- Session با connection pooling
+ویژگی‌های کلیدی:
+- ارسال با Telegram Bot API (requests - رایگان، بدون کتابخانه اضافه)
+- فرمت‌بندی پیام فارسی با HTML parse_mode
+- مدیریت rate limit 429 (بدون حلقه بی‌نهایت): حداکثر SEND_RATE_LIMIT_MAX بار
+- backoff نمایی بین تلاش‌های مجدد
+- پشتیبانی از ارسال تصویر (sendPhoto) و fallback به sendMessage
+- ثبت وضعیت ارسال در NewsItem.sent_ok / sent_at_utc
+- ارسال برخی دسته‌ها با ایموجی و برچسب اولویت
+- تمام ثابت‌ها از config.py (بدون تعریف موازی)
 """
+
 from __future__ import annotations
 
 import logging
-import os
 import time
-from typing import Optional
+from typing import Dict, Iterable, List, Optional, Tuple
 
 import requests
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
-import urllib3
 
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+from .config import (
+    SEND_RATE_LIMIT_MAX,
+    TELEGRAM_BOT_TOKEN,
+    TELEGRAM_CHANNEL_ID,
+    TELEGRAM_TOPIC_ID,
+    ORG_NAME,
+    CATEGORY_MAP,
+    DEFAULT_CATEGORY,
+)
+from .models import NewsItem, Priority, Sentiment
+from .utils import (
+    escape_html,
+    gregorian_to_shamsi_full,
+    is_image_url,
+    is_valid_url,
+    truncate,
+    utcnow,
+)
 
 log = logging.getLogger(__name__)
 
-# ─── تنظیمات از محیط ─────────────────────────────────────────────────────────
-TELEGRAM_BOT_TOKEN  = os.environ.get("TELEGRAM_BOT_TOKEN",  "")
-TELEGRAM_CHANNEL_ID = os.environ.get("TELEGRAM_CHANNEL_ID", "")
-BALE_BOT_TOKEN      = os.environ.get("BALE_BOT_TOKEN",      "")
-BALE_CHANNEL_ID     = os.environ.get("BALE_CHANNEL_ID",     "")
-TELEGRAM_API_BASE   = "https://api.telegram.org/bot"
-BALE_API_BASE       = "https://tapi.bale.ai/bot"
+# -------------------------
+# ثابت‌های ارسال
+# -------------------------
 
-# ─── ثابت‌های ارسال ──────────────────────────────────────────────────────────
-CAPTION_MAX      = 1020    # تلگرام: 1024؛ ما 4 کاراکتر حاشیه می‌گذاریم
-MESSAGE_MAX      = 4000    # sendMessage: 4096
-DELAY_BETWEEN    = 4.0     # ثانیه بین هر پیام (رعایت 20 msg/min)
-IMG_CHECK_TIMEOUT = 5      # ثانیه timeout اعتبارسنجی تصویر
+_TG_API = "https://api.telegram.org/bot{token}/{method}"
+_DEFAULT_TIMEOUT = 20          # ثانیه برای هر درخواست
+_RETRY_DELAYS = (5, 15, 30, 60, 120)  # backoff بین retryها (ثانیه)
+_MAX_CAPTION_LEN = 1024        # محدودیت تلگرام برای caption عکس
+_MAX_MSG_LEN = 4096            # محدودیت تلگرام برای متن پیام
+_CONNECT_TIMEOUT = 10          # ثانیه برای مرحله اتصال
 
-# Retry config
-_MAX_RETRIES      = 2
-_RETRY_BASE_DELAY = 3.0    # ثانیه (exponential: 3, 6)
 
-# دسته‌بندی‌ها
-CATEGORY_FA: dict[str, str] = {
-    "air_water_soil":  "آلودگی هوا، آب و خاک",
-    "wildlife":        "حیات وحش و تنوع زیستی",
-    "water_wetlands":  "تالاب‌ها، دریاها و منابع آب",
-    "climate":         "تغییر اقلیم و بحران‌های طبیعی",
-    "forests":         "جنگل‌ها، مراتع و منابع طبیعی",
-    "policy":          "سیاست‌ها، قوانین و سازمان",
-    "sustainable":     "توسعه پایدار و انرژی پاک",
+# -------------------------
+# ایموجی و برچسب
+# -------------------------
+
+_PRIORITY_EMOJI: Dict[str, str] = {
+    Priority.CRITICAL.value: "🚨",
+    Priority.HIGH.value:     "🔴",
+    Priority.MEDIUM.value:   "🟡",
+    Priority.LOW.value:      "⚪",
 }
 
-CATEGORY_EMOJI: dict[str, str] = {
-    "air_water_soil":  "🌬️",
-    "wildlife":        "🐆",
-    "water_wetlands":  "🌊",
-    "climate":         "🌡️",
-    "forests":         "🌲",
-    "policy":          "🏛️",
-    "sustainable":     "♻️",
+_SENTIMENT_EMOJI: Dict[str, str] = {
+    Sentiment.POSITIVE.value: "✅",
+    Sentiment.NEGATIVE.value: "⚠️",
+    Sentiment.NEUTRAL.value:  "ℹ️",
 }
 
-BOT_SIGNATURE = (
-    "🌿 <b>سامانه پایش هوشمند اخبار محیط‌زیست</b>\n"
-    "🏛 روابط‌عمومی سازمان حفاظت محیط‌زیست ایران"
-)
+
+def _priority_emoji(item: NewsItem) -> str:
+    return _PRIORITY_EMOJI.get(item.priority, "🟡")
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# HTTP Session با connection pooling
-# ══════════════════════════════════════════════════════════════════════════════
-def _build_session() -> requests.Session:
+def _sentiment_emoji(item: NewsItem) -> str:
+    return _SENTIMENT_EMOJI.get(item.sentiment, "")
+
+
+def _category_emoji(item: NewsItem) -> str:
+    cfg = CATEGORY_MAP.get(item.category or DEFAULT_CATEGORY)
+    if cfg:
+        return getattr(cfg, "emoji", "📰") or "📰"
+    return "📰"
+
+
+def _category_label(item: NewsItem) -> str:
+    cfg = CATEGORY_MAP.get(item.category or DEFAULT_CATEGORY)
+    if cfg:
+        return getattr(cfg, "label_fa", item.category) or item.category or ""
+    return item.category or ""
+
+
+# -------------------------
+# فرمت‌بندی پیام
+# -------------------------
+
+def _geo_line(item: NewsItem) -> str:
+    if item.geo_scope == "provincial" and item.geo_province:
+        return f"📍 {escape_html(item.geo_province)}"
+    if item.geo_scope == "international":
+        return "🌍 بین‌المللی"
+    return "🇮🇷 ملی"
+
+
+def _make_message_html(item: NewsItem, include_summary: bool = True) -> str:
     """
-    Session با:
-    - connection pooling (10 connections)
-    - Retry خودکار برای 500/502/503/504
-    - timeout پیش‌فرض
-    توجه: 429 را retry نمی‌کند چون باید retry_after را رعایت کنیم.
+    ساخت پیام HTML برای تلگرام.
     """
-    session = requests.Session()
-    retry = Retry(
-        total=1,
-        backoff_factor=2,
-        status_forcelist=[500, 502, 503, 504],
-        allowed_methods=["POST", "GET", "HEAD"],
-        raise_on_status=False,
-    )
-    adapter = HTTPAdapter(
-        max_retries=retry,
-        pool_connections=4,
-        pool_maxsize=4,
-    )
-    session.mount("http://",  adapter)
-    session.mount("https://", adapter)
-    return session
+    p_em  = _priority_emoji(item)
+    s_em  = _sentiment_emoji(item)
+    c_em  = _category_emoji(item)
+    c_lbl = _category_label(item)
+
+    # خط اول: اولویت + دسته + sentiment
+    header = f"{p_em} {c_em} <b>{escape_html(c_lbl)}</b>"
+    if s_em:
+        header += f"  {s_em}"
+
+    # عنوان
+    title_txt = escape_html(truncate(item.title or "(بدون عنوان)", 220))
+    title_line = f"\n📌 <b>{title_txt}</b>"
+
+    # خلاصه
+    summary_line = ""
+    if include_summary and item.summary:
+        summary_txt = escape_html(truncate(item.summary, 400))
+        summary_line = f"\n\n{summary_txt}"
+
+    # جغرافیا
+    geo_line = f"\n\n{_geo_line(item)}"
+
+    # منبع + تاریخ
+    source_name = escape_html(item.source_name or "")
+    published_fa = gregorian_to_shamsi_full(item.published_dt) if item.published_dt else ""
+    source_line = f"\n🗞 {source_name}"
+    if published_fa:
+        source_line += f"  |  🕐 {escape_html(published_fa)}"
+
+    # لینک
+    link_line = ""
+    if item.link and is_valid_url(item.link):
+        link_line = f"\n🔗 <a href=\"{item.link}\">ادامه خبر</a>"
+
+    # برچسب سازمان
+    org_tag = ""
+    if item.related_to_org:
+        org_tag = f"\n\n🏛 <i>مرتبط با {escape_html(ORG_NAME)}</i>"
+
+    # برچسب فرصت
+    opp_tag = ""
+    if item.is_opportunity:
+        opp_tag = "\n💡 <i>فرصت</i>"
+
+    # footer
+    footer = f"\n\n<code>#{item.uid}</code>"
+
+    full = "".join([
+        header,
+        title_line,
+        summary_line,
+        geo_line,
+        source_line,
+        link_line,
+        org_tag,
+        opp_tag,
+        footer,
+    ])
+
+    return truncate(full, _MAX_MSG_LEN, suffix="…")
 
 
-_session: Optional[requests.Session] = None
-
-
-def _get_session() -> requests.Session:
-    global _session
-    if _session is None:
-        _session = _build_session()
-    return _session
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-# اعتبارسنجی URL تصویر
-# ══════════════════════════════════════════════════════════════════════════════
-def _is_valid_image_url(url: Optional[str]) -> bool:
+def _make_caption_html(item: NewsItem) -> str:
     """
-    قبل از sendPhoto اعتبار URL را بررسی می‌کند.
-
-    شرایط قبولی:
-    1. URL با http(s) شروع شود
-    2. HTTP 200 برگرداند
-    3. Content-Type شامل 'image/' باشد
-       یا پسوند شناخته‌شده تصویر داشته باشد
-
-    برای جلوگیری از delay زیاد، timeout=5 تنظیم شده.
+    نسخه کوتاه‌شده برای caption عکس (۱۰۲۴ کاراکتر).
     """
-    if not url:
-        return False
-    if not url.startswith(("http://", "https://")):
-        return False
+    full = _make_message_html(item, include_summary=False)
+    return truncate(full, _MAX_CAPTION_LEN, suffix="…")
 
-    # پسوند تصویر در URL (بدون HTTP call برای URLهای آشکار)
-    _IMG_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp")
-    url_lower = url.lower().split("?")[0]
-    if any(url_lower.endswith(ext) for ext in _IMG_EXTS):
-        return True   # احتمال بالا — پیشفرض قبول
 
-    # HEAD request برای بقیه
+# -------------------------
+# API call helper
+# -------------------------
+
+def _api_url(method: str) -> str:
+    return _TG_API.format(token=TELEGRAM_BOT_TOKEN, method=method)
+
+
+def _post(method: str, payload: dict, timeout: int = _DEFAULT_TIMEOUT) -> Tuple[bool, dict]:
+    """
+    یک POST به Telegram API می‌زند.
+    خروجی: (ok:bool, response_json:dict)
+    """
+    url = _api_url(method)
     try:
-        resp = requests.head(
-            url,
-            timeout=IMG_CHECK_TIMEOUT,
-            verify=False,
-            allow_redirects=True,
-            headers={"User-Agent": "Mozilla/5.0 (compatible; EnvBot/4.2)"},
-        )
-        content_type = resp.headers.get("Content-Type", "")
-        return resp.status_code == 200 and "image/" in content_type
+        resp = requests.post(url, json=payload, timeout=(_CONNECT_TIMEOUT, timeout))
+        data = resp.json()
+        ok = bool(data.get("ok"))
+        return ok, data
     except Exception as e:
-        log.debug(f"اعتبارسنجی تصویر ناموفق ({url[:60]}): {e}")
-        return False
+        log.debug("TG API exception: %s", e, exc_info=True)
+        return False, {"description": str(e)}
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# کوتاه‌کردن هوشمند HTML
-# ══════════════════════════════════════════════════════════════════════════════
-def _truncate_html(text: str, max_len: int) -> str:
+def _build_base_payload(text_or_caption: str, is_caption: bool = False) -> dict:
     """
-    متن HTML را به حداکثر max_len کاراکتر کوتاه می‌کند.
-
-    اصول:
-    - اگر در وسط یک HTML tag بریده شد، کل آن tag را حذف می‌کند
-    - '...' به انتها اضافه می‌کند
-    - تگ‌های باز HTML را نمی‌شکند
+    payload پایه برای chat_id / message_thread_id.
     """
-    if len(text) <= max_len:
-        return text
-
-    cut = text[:max_len - 3]
-
-    # بررسی آیا در وسط tag بریده‌ایم
-    last_open  = cut.rfind("<")
-    last_close = cut.rfind(">")
-    if last_open > last_close:
-        # در وسط tag هستیم — به قبل از آن tag برو
-        cut = cut[:last_open]
-
-    return cut.rstrip() + "..."
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-# ساخت Caption
-# ══════════════════════════════════════════════════════════════════════════════
-def _build_caption(item) -> str:
-    """
-    Caption HTML با:
-    - header بحرانی (اگر critical)
-    - دسته‌بندی + emoji
-    - عنوان
-    - خلاصه AI یا تحلیل PR (اولویت با PR)
-    - فیلدهای اضافه بحرانی (urgency, action, media_risk)
-    - منبع + تاریخ
-    - امضا
-
-    ← محدود به CAPTION_MAX کاراکتر
-    """
-    emoji = CATEGORY_EMOJI.get(item.category, "🌿")
-    cat   = CATEGORY_FA.get(item.category, item.category)
-
-    # ── Header ────────────────────────────────────────────────────────────────
-    header = "🚨 <b>خبر بحرانی</b>\n" if item.critical else ""
-
-    # ── خلاصه / تحلیل ─────────────────────────────────────────────────────────
-    summary_block = ""
-    if isinstance(item.pr_analysis, dict) and item.pr_analysis.get("summary"):
-        s = item.pr_analysis["summary"][:180]
-        summary_block = f"\n\n📋 <b>تحلیل PR:</b> {s}"
-    elif item.ai_summary:
-        s = item.ai_summary[:180]
-        summary_block = f"\n\n📋 <b>خلاصه:</b> {s}"
-
-    # ── فیلدهای اضافه بحرانی ─────────────────────────────────────────────────
-    crisis_block = ""
-    if item.critical and isinstance(item.pr_analysis, dict):
-        pr     = item.pr_analysis
-        lines  = []
-        if pr.get("urgency"):
-            lines.append(f"⏰ <b>فوریت:</b> {pr['urgency']}")
-        if pr.get("media_risk"):
-            lines.append(f"📡 <b>ریسک رسانه‌ای:</b> {pr['media_risk']}")
-        if pr.get("action"):
-            lines.append(f"🎯 <b>اقدام:</b> {pr['action'][:70]}")
-        if lines:
-            crisis_block = "\n" + "\n".join(lines)
-
-    # ── کامل‌سازی ─────────────────────────────────────────────────────────────
-    caption = (
-        f"{header}"
-        f"{emoji} <b>{cat}</b>\n\n"
-        f"📰 <b>{item.title}</b>"
-        f"{summary_block}"
-        f"{crisis_block}\n\n"
-        f"📌 <b>منبع:</b> {item.source}\n"
-        f"🗓 <b>تاریخ:</b> {item.shamsi_date}\n\n"
-        f"{BOT_SIGNATURE}"
-    )
-
-    return _truncate_html(caption, CAPTION_MAX)
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-# ارسال به یک کانال
-# ══════════════════════════════════════════════════════════════════════════════
-def _post(
-    endpoint: str,
-    payload: dict,
-    platform: str,
-    timeout: int = 20,
-) -> tuple[bool, dict]:
-    """
-    یک POST request با مدیریت:
-    - HTTP 200 → (True, data)
-    - HTTP 429 → sleep(retry_after) + (False, {"retry_after": N})
-    - HTTP دیگر → (False, {})
-    - Exception → (False, {})
-    """
-    session = _get_session()
-    try:
-        resp = session.post(endpoint, json=payload, timeout=timeout)
-        data = {}
-        try:
-            data = resp.json()
-        except Exception:
-            pass
-
-        if resp.status_code == 200 and data.get("ok"):
-            return True, data
-
-        if resp.status_code == 429:
-            retry_after = (
-                data.get("parameters", {}).get("retry_after", 10)
-                if isinstance(data.get("parameters"), dict)
-                else 10
-            )
-            log.warning(f"⏳ [{platform}] Rate limit 429 — retry_after={retry_after}s")
-            return False, {"retry_after": int(retry_after)}
-
-        log.warning(
-            f"[{platform}] HTTP {resp.status_code}: "
-            f"{resp.text[:120]}"
-        )
-        return False, {}
-
-    except requests.Timeout:
-        log.warning(f"[{platform}] Timeout بعد از {timeout}s")
-        return False, {}
-    except requests.ConnectionError as e:
-        log.warning(f"[{platform}] خطای اتصال: {e}")
-        return False, {}
-    except Exception as e:
-        log.error(f"[{platform}] خطای غیرمنتظره: {e}")
-        return False, {}
-
-
-def _send_one(
-    api_base:   str,
-    token:      str,
-    channel_id: str,
-    item,
-    platform:   str,
-) -> bool:
-    """
-    ارسال یک خبر با استراتژی:
-    1. sendPhoto اگر URL تصویر معتبر داشت
-    2. اگر sendPhoto ناموفق → sendMessage (fallback)
-    3. هر مرحله: Exponential Backoff (3s, 6s)
-    4. 429: صبر retry_after + retry فوری
-
-    Returns True اگر حداقل یکی موفق شد.
-    """
-    caption  = _build_caption(item)
-    keyboard = {
-        "inline_keyboard": [[
-            {"text": "📖 مطالعه کامل خبر", "url": item.link}
-        ]]
-    }
-
-    base_url = f"{api_base}{token}"
-    img_ok   = _is_valid_image_url(item.image_url)
-
-    # ── مرحله ۱: sendPhoto ────────────────────────────────────────────────────
-    if img_ok:
-        log.debug(f"[{platform}] تلاش sendPhoto: {item.image_url[:60]}")
-        payload = {
-            "chat_id":      channel_id,
-            "photo":        item.image_url,
-            "caption":      caption,
-            "parse_mode":   "HTML",
-            "reply_markup": keyboard,
-        }
-
-        for attempt in range(_MAX_RETRIES + 1):
-            ok, meta = _post(f"{base_url}/sendPhoto", payload, platform)
-
-            if ok:
-                log.info(f"✅ [{platform}] sendPhoto موفق: {item.title[:45]}")
-                return True
-
-            if "retry_after" in meta:
-                # 429: صبر کن و retry کن
-                wait = meta["retry_after"] + 1
-                log.info(f"[{platform}] صبر {wait}s (429) ...")
-                time.sleep(wait)
-                continue   # retry بدون افزایش attempt
-
-            # خطای دیگر
-            if attempt < _MAX_RETRIES:
-                delay = _RETRY_BASE_DELAY * (2 ** attempt)
-                log.debug(f"[{platform}] sendPhoto retry {attempt+1} بعد از {delay}s")
-                time.sleep(delay)
-            else:
-                log.warning(f"[{platform}] sendPhoto ناموفق — رفتن به sendMessage")
-                break
-    else:
-        log.debug(f"[{platform}] تصویر نامعتبر → مستقیم sendMessage")
-
-    # ── مرحله ۲: sendMessage (fallback) ──────────────────────────────────────
-    text = _truncate_html(caption, MESSAGE_MAX)
-    payload = {
-        "chat_id":                  channel_id,
-        "text":                     text,
-        "parse_mode":               "HTML",
-        "reply_markup":             keyboard,
+    key = "caption" if is_caption else "text"
+    p: dict = {
+        "chat_id": TELEGRAM_CHANNEL_ID,
+        "parse_mode": "HTML",
+        key: text_or_caption,
         "disable_web_page_preview": False,
     }
+    if TELEGRAM_TOPIC_ID:
+        try:
+            p["message_thread_id"] = int(TELEGRAM_TOPIC_ID)
+        except (ValueError, TypeError):
+            pass
+    return p
 
-    for attempt in range(_MAX_RETRIES + 1):
-        ok, meta = _post(f"{base_url}/sendMessage", payload, platform)
+
+# -------------------------
+# ارسال با retry (بدون حلقه بی‌نهایت)
+# -------------------------
+
+def _send_with_retry(method: str, payload: dict) -> Tuple[bool, str]:
+    """
+    ارسال با حداکثر SEND_RATE_LIMIT_MAX بار تلاش مجدد در صورت 429.
+    هر خطای غیر 429 بعد از یک تلاش نتیجه می‌دهد.
+
+    خروجی: (success, error_msg)
+    """
+    max_rate_retries = max(1, int(SEND_RATE_LIMIT_MAX))
+    rate_retries = 0
+
+    while True:
+        ok, data = _post(method, payload)
 
         if ok:
-            log.info(f"✅ [{platform}] sendMessage موفق: {item.title[:45]}")
-            return True
+            return True, ""
 
-        if "retry_after" in meta:
-            wait = meta["retry_after"] + 1
-            log.info(f"[{platform}] صبر {wait}s (429) ...")
-            time.sleep(wait)
-            continue
+        # بررسی 429
+        error_code = data.get("error_code")
+        description = str(data.get("description") or "")
 
-        if attempt < _MAX_RETRIES:
-            delay = _RETRY_BASE_DELAY * (2 ** attempt)
-            log.debug(f"[{platform}] sendMessage retry {attempt+1} بعد از {delay}s")
+        is_rate_limit = (
+            error_code == 429
+            or "too many requests" in description.lower()
+            or "retry_after" in description.lower()
+        )
+
+        if is_rate_limit:
+            rate_retries += 1
+            if rate_retries >= max_rate_retries:
+                # از حلقه خارج می‌شویم — بدون گیر کردن
+                msg = f"rate_limit: از سقف تلاش مجدد ({max_rate_retries}) گذشتیم"
+                log.warning("Sender: %s", msg)
+                return False, msg
+
+            # retry_after از تلگرام (اگر داد)
+            retry_after = data.get("parameters", {}).get("retry_after")
+            if retry_after:
+                delay = max(1, int(retry_after)) + 2
+            else:
+                # backoff از لیست از پیش‌تعریف‌شده
+                delay_index = min(rate_retries - 1, len(_RETRY_DELAYS) - 1)
+                delay = _RETRY_DELAYS[delay_index]
+
+            log.info("Sender: 429 rate limit — sleep %ss (try %s/%s)", delay, rate_retries, max_rate_retries)
             time.sleep(delay)
+            continue  # تلاش مجدد
 
-    log.error(f"❌ [{platform}] ارسال کاملاً ناموفق: {item.title[:45]}")
-    return False
+        # خطای غیر rate-limit: یک بار با متن کوتاه‌تر تلاش نمی‌کنیم (تلاش مجدد غیر ضروری)
+        msg = f"error_code={error_code} | {description[:200]}"
+        log.warning("Sender: TG API error — %s", msg)
+        return False, msg
 
 
-# ══════════════════════════════════════════════════════════════════════════════
-# تابع اصلی
-# ══════════════════════════════════════════════════════════════════════════════
-def send_items(items: list) -> tuple[int, int]:
+# -------------------------
+# ارسال یک خبر
+# -------------------------
+
+def send_one(item: NewsItem) -> bool:
     """
-    ارسال همه آیتم‌های sent=False به تلگرام و بله.
+    ارسال یک NewsItem به تلگرام.
+    - اگر تصویر داشت و URL معتبر بود: sendPhoto
+    - وگرنه: sendMessage
+    - نتیجه ارسال در item.sent_ok و item.sent_at_utc ثبت می‌شود.
 
-    منطق:
-    - هر خبر → ابتدا تلگرام، بعد بله
-    - بین هر پیام DELAY_BETWEEN ثانیه صبر
-    - اگر حتی یکی از دو پلتفرم موفق شد → item.sent = True
-
-    Returns:
-        (success_count, fail_count)
+    خروجی: True اگر موفق
     """
-    unsent = [i for i in items if not i.sent]
-    total  = len(unsent)
+    if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHANNEL_ID:
+        log.error("Sender: TELEGRAM_BOT_TOKEN یا TELEGRAM_CHANNEL_ID تنظیم نشده")
+        item.sent_ok = False
+        return False
+
+    # انتخاب روش ارسال
+    has_image = bool(item.image_url and is_valid_url(item.image_url) and is_image_url(item.image_url))
+
+    if has_image:
+        caption = _make_caption_html(item)
+        payload = _build_base_payload(caption, is_caption=True)
+        payload["photo"] = item.image_url
+
+        ok, err = _send_with_retry("sendPhoto", payload)
+
+        if not ok:
+            # fallback به sendMessage اگر ارسال عکس شکست خورد
+            log.info("Sender: sendPhoto failed (%s) — fallback به sendMessage", err)
+            has_image = False
+
+    if not has_image:
+        text = _make_message_html(item, include_summary=True)
+        payload = _build_base_payload(text, is_caption=False)
+        ok, err = _send_with_retry("sendMessage", payload)
+
+    # ثبت وضعیت در item
+    item.sent_ok = ok
+    item.sent_at_utc = utcnow() if ok else None
+
+    if ok:
+        log.info("Sender: ✅ ارسال موفق | uid=%s | %s", item.uid, truncate(item.title or "", 60))
+    else:
+        log.warning("Sender: ❌ ارسال ناموفق | uid=%s | %s", item.uid, err)
+
+    return ok
+
+
+# -------------------------
+# ارسال دسته‌ای
+# -------------------------
+
+def send_many(items: Iterable[NewsItem], delay_between: float = 1.5) -> Tuple[int, int]:
+    """
+    ارسال مجموعه‌ای از NewsItem ها.
+    - بین هر ارسال delay_between ثانیه صبر می‌کند (رعایت rate limit تلگرام).
+    - فقط آیتم‌هایی که هنوز ارسال نشده‌اند را ارسال می‌کند.
+
+    خروجی: (sent_ok, sent_fail)
+    """
+    pending = [i for i in items if not i.is_sent]
+    total = len(pending)
 
     if total == 0:
-        log.info("📭 خبری برای ارسال وجود ندارد")
+        log.info("Sender: هیچ خبر جدیدی برای ارسال وجود ندارد")
         return 0, 0
 
-    log.info(f"📨 شروع ارسال {total} خبر ...")
-    success = failed = 0
+    log.info("Sender: شروع ارسال %s خبر", total)
 
-    tg_configured  = bool(TELEGRAM_BOT_TOKEN and TELEGRAM_CHANNEL_ID)
-    bal_configured = bool(BALE_BOT_TOKEN    and BALE_CHANNEL_ID)
+    sent_ok = 0
+    sent_fail = 0
 
-    if not tg_configured:
-        log.warning("⚠️  تلگرام پیکربندی نشده")
-    if not bal_configured:
-        log.warning("⚠️  بله پیکربندی نشده")
-    if not tg_configured and not bal_configured:
-        log.error("❌ هیچ پلتفرمی پیکربندی نشده — ارسال ممکن نیست")
-        return 0, total
+    for idx, item in enumerate(pending, start=1):
+        ok = send_one(item)
 
-    for idx, item in enumerate(unsent, start=1):
-        log.info(f"[{idx}/{total}] ارسال: {item.title[:50]}")
-        tg_ok  = False
-        bal_ok = False
-
-        # ── تلگرام ────────────────────────────────────────────────────────────
-        if tg_configured:
-            tg_ok = _send_one(
-                TELEGRAM_API_BASE, TELEGRAM_BOT_TOKEN,
-                TELEGRAM_CHANNEL_ID, item, "Telegram",
-            )
-            time.sleep(DELAY_BETWEEN)
-
-        # ── بله ───────────────────────────────────────────────────────────────
-        if bal_configured:
-            bal_ok = _send_one(
-                BALE_API_BASE, BALE_BOT_TOKEN,
-                BALE_CHANNEL_ID, item, "Bale",
-            )
-            time.sleep(DELAY_BETWEEN)
-
-        # ── نتیجه ─────────────────────────────────────────────────────────────
-        if tg_ok or bal_ok:
-            item.sent = True
-            success  += 1
+        if ok:
+            sent_ok += 1
         else:
-            failed += 1
-            log.warning(f"   ❌ ارسال ناموفق برای: {item.title[:50]}")
+            sent_fail += 1
 
-    log.info(f"📨 ارسال تمام — ✅ موفق:{success} | ❌ ناموفق:{failed}")
-    return success, failed
+        # delay بین ارسال‌ها — آخرین آیتم نیازی به sleep ندارد
+        if idx < total:
+            time.sleep(max(0.0, float(delay_between)))
+
+    log.info(
+        "Sender: پایان ارسال | موفق=%s | ناموفق=%s | از %s",
+        sent_ok, sent_fail, total,
+    )
+    return sent_ok, sent_fail
+
+
+# -------------------------
+# ارسال پیام ساده (برای هشدار/گزارش کوتاه)
+# -------------------------
+
+def send_text(text: str, disable_preview: bool = True) -> bool:
+    """
+    ارسال یک پیام متنی ساده (HTML) به کانال.
+    برای هشدارها، گزارش‌های کوتاه admin_bot و healthcheck.
+    """
+    if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHANNEL_ID:
+        log.error("Sender: TELEGRAM_BOT_TOKEN یا TELEGRAM_CHANNEL_ID تنظیم نشده")
+        return False
+
+    payload = _build_base_payload(truncate(text, _MAX_MSG_LEN, suffix="…"), is_caption=False)
+    payload["disable_web_page_preview"] = disable_preview
+
+    ok, err = _send_with_retry("sendMessage", payload)
+
+    if not ok:
+        log.warning("Sender: send_text ناموفق — %s", err)
+
+    return ok
+
+
+# -------------------------
+# ارسال فایل (PDF / Word گزارش)
+# -------------------------
+
+def send_document(
+    file_path: str,
+    caption: str = "",
+    filename: Optional[str] = None,
+) -> bool:
+    """
+    ارسال فایل (PDF یا DOCX) با sendDocument.
+    برای گزارش‌های مدیریتی صبح/عصر.
+    """
+    import os
+
+    if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHANNEL_ID:
+        log.error("Sender: TELEGRAM_BOT_TOKEN یا TELEGRAM_CHANNEL_ID تنظیم نشده")
+        return False
+
+    if not os.path.isfile(file_path):
+        log.error("Sender: فایل یافت نشد: %s", file_path)
+        return False
+
+    url = _api_url("sendDocument")
+    _fname = filename or os.path.basename(file_path)
+    _caption = truncate(caption, _MAX_CAPTION_LEN, suffix="…") if caption else ""
+
+    payload_fields: dict = {
+        "chat_id": str(TELEGRAM_CHANNEL_ID),
+        "parse_mode": "HTML",
+    }
+    if TELEGRAM_TOPIC_ID:
+        try:
+            payload_fields["message_thread_id"] = str(int(TELEGRAM_TOPIC_ID))
+        except (ValueError, TypeError):
+            pass
+    if _caption:
+        payload_fields["caption"] = _caption
+
+    max_rate_retries = max(1, int(SEND_RATE_LIMIT_MAX))
+    rate_retries = 0
+
+    while True:
+        try:
+            with open(file_path, "rb") as f:
+                resp = requests.post(
+                    url,
+                    data=payload_fields,
+                    files={"document": (_fname, f)},
+                    timeout=(_CONNECT_TIMEOUT, 60),  # آپلود ممکن است طولانی‌تر باشد
+                )
+            data = resp.json()
+            ok = bool(data.get("ok"))
+        except Exception as e:
+            log.warning("Sender: send_document exception — %s", e, exc_info=True)
+            return False
+
+        if ok:
+            log.info("Sender: ✅ فایل ارسال شد: %s", _fname)
+            return True
+
+        error_code = data.get("error_code")
+        description = str(data.get("description") or "")
+        is_rate_limit = error_code == 429 or "too many requests" in description.lower()
+
+        if is_rate_limit:
+            rate_retries += 1
+            if rate_retries >= max_rate_retries:
+                log.warning("Sender: send_document rate_limit سقف رسید")
+                return False
+            retry_after = data.get("parameters", {}).get("retry_after")
+            delay = max(1, int(retry_after) + 2) if retry_after else _RETRY_DELAYS[min(rate_retries - 1, len(_RETRY_DELAYS) - 1)]
+            log.info("Sender: 429 → sleep %ss", delay)
+            time.sleep(delay)
+            continue
+
+        log.warning("Sender: send_document error — %s | %s", error_code, description[:200])
+        return False
+
+
+# -------------------------
+# خلاصه متریک برای healthcheck
+# -------------------------
+
+def sender_metrics_from_items(items: Iterable[NewsItem]) -> dict:
+    """
+    آمار ارسال از روی NewsItem ها (برای healthcheck/RunStats).
+    """
+    total = 0
+    ok = 0
+    fail = 0
+
+    for it in items:
+        total += 1
+        if it.is_sent:
+            ok += 1
+        elif it.sent_ok is False:
+            fail += 1
+
+    return {
+        "total_items": total,
+        "sent_ok": ok,
+        "sent_fail": fail,
+        "unsent": total - ok - fail,
+    }
+
+
+__all__ = [
+    "send_one",
+    "send_many",
+    "send_text",
+    "send_document",
+    "sender_metrics_from_items",
+]
