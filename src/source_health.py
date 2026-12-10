@@ -1,176 +1,218 @@
 # src/source_health.py
-# ECO INTELLIGENCE v5.1 — ردیابی سلامت منابع RSS
+# ECO Intelligence v5.1 — پایش سلامت منابع خبری
 
 from __future__ import annotations
 
-import logging
-from typing import Any, Dict, List, Optional
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Dict, List, Optional
 
 from src.config import (
     SOURCE_HEALTH_FILE,
-    SOURCE_HEALTH_WINDOW_RUNS,
+    SOURCE_HEALTH_WINDOW,
+    SOURCE_FAIL_THRESHOLD,
 )
-from src.storage import Storage
 from src.utils import _utcnow
 
-log = logging.getLogger("eco.pipeline.source_health")
+try:
+    from src.logging_setup import setup_pipeline_logger
+    log = setup_pipeline_logger()
+except Exception:
+    import logging
+    log = logging.getLogger(__name__)
 
 
-# ══════════════════════════════════════════════════════════════════════
-#  کلاس SourceHealthTracker
-# ══════════════════════════════════════════════════════════════════════
+# ─── data model ───────────────────────────────────────────────────────────────
+
+class SourceRecord:
+    """تاریخچه سلامت یک منبع."""
+
+    def __init__(self, name: str) -> None:
+        self.name        = name
+        self.history:    List[bool] = []   # True=موفق، False=ناموفق
+        self.last_error: str        = ""
+        self.last_seen:  Optional[datetime] = None
+
+    def record(self, success: bool, error: str = "") -> None:
+        self.history.append(success)
+        # فقط N اجرا اخیر نگه دار
+        if len(self.history) > SOURCE_HEALTH_WINDOW:
+            self.history = self.history[-SOURCE_HEALTH_WINDOW:]
+        if not success and error:
+            self.last_error = error
+        if success:
+            self.last_seen = _utcnow()
+
+    @property
+    def success_rate(self) -> float:
+        if not self.history:
+            return 1.0
+        return sum(self.history) / len(self.history)
+
+    @property
+    def status(self) -> str:
+        rate = self.success_rate
+        if rate >= (1 - SOURCE_FAIL_THRESHOLD):
+            return "healthy"
+        if rate >= 0.3:
+            return "degraded"
+        return "failed"
+
+    @property
+    def total_runs(self) -> int:
+        return len(self.history)
+
+    @property
+    def successful_runs(self) -> int:
+        return sum(self.history)
+
+    def to_dict(self) -> dict:
+        return {
+            "name":           self.name,
+            "status":         self.status,
+            "success_rate":   round(self.success_rate, 3),
+            "total_runs":     self.total_runs,
+            "successful_runs": self.successful_runs,
+            "history":        self.history[-SOURCE_HEALTH_WINDOW:],
+            "last_error":     self.last_error,
+            "last_seen":      self.last_seen.isoformat() if self.last_seen else None,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "SourceRecord":
+        obj             = cls(data.get("name", "unknown"))
+        obj.history     = [bool(x) for x in data.get("history", [])]
+        obj.last_error  = data.get("last_error", "")
+        last_seen_raw   = data.get("last_seen")
+        if last_seen_raw:
+            try:
+                dt = datetime.fromisoformat(last_seen_raw)
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                obj.last_seen = dt
+            except Exception:
+                pass
+        return obj
+
+
+# ─── tracker ──────────────────────────────────────────────────────────────────
 
 class SourceHealthTracker:
     """
-    وضعیت سلامت هر منبع RSS را ردیابی می‌کند.
+    ردیابی و ذخیره سلامت همه منابع خبری.
 
-    ساختار source_health.json:
-    {
-      "منبع الف": {
-        "total_runs":    10,
-        "success_runs":   8,
-        "total_items":   95,
-        "last_success":  "2026-12-10T06:00:00+00:00",
-        "last_failure":  "2026-12-09T18:00:00+00:00",
-        "last_error":    "Timeout",
-        "recent_window": [true, true, false, true, true]
-      },
-      ...
-    }
+    استفاده:
+        tracker = SourceHealthTracker()
+        tracker.record_success("مهر خبر")
+        tracker.record_failure("UNEP", "HTTP 404")
+        tracker.save()
     """
 
     def __init__(self) -> None:
-        self._storage = Storage()
-        self._data: Dict[str, Any] = self._storage.load_source_health()
+        self._sources: Dict[str, SourceRecord] = {}
+        self._load()
 
-    # ──────────────────────────────────────────
-    #  ثبت نتیجه
-    # ──────────────────────────────────────────
+    # ── persistence ───────────────────────────────────────────────────────────
 
-    def record(
-        self,
-        source_name: str,
-        success: bool,
-        item_count: int = 0,
-        error: Optional[str] = None,
-    ) -> None:
-        """
-        نتیجه یک اجرا برای یک منبع را ثبت می‌کند.
+    def _load(self) -> None:
+        p = Path(SOURCE_HEALTH_FILE)
+        if not p.exists():
+            return
+        try:
+            with open(p, encoding="utf-8") as f:
+                raw = json.load(f)
 
-        Args:
-            source_name: نام منبع
-            success:     آیا موفق بود؟
-            item_count:  تعداد خبر دریافت‌شده
-            error:       پیام خطا (در صورت ناموفق بودن)
-        """
-        entry = self._data.setdefault(source_name, _empty_entry())
-        now_iso = _utcnow().isoformat()
+            # پشتیبانی از دو ساختار
+            if isinstance(raw, dict):
+                sources_raw = raw.get("sources", {})
+            else:
+                sources_raw = {}
 
-        entry["total_runs"]  += 1
-        entry["total_items"] += max(0, item_count)
+            for name, val in sources_raw.items():
+                if isinstance(val, dict) and "history" in val:
+                    self._sources[name] = SourceRecord.from_dict(val)
+                # ساختار قدیمی/ساده — نادیده بگیر
 
-        # پنجره آخرین N اجرا
-        window: List[bool] = entry.setdefault("recent_window", [])
-        window.append(success)
-        if len(window) > SOURCE_HEALTH_WINDOW_RUNS:
-            window.pop(0)
-        entry["recent_window"] = window
-
-        if success:
-            entry["success_runs"] += 1
-            entry["last_success"]  = now_iso
-            entry["last_error"]    = None
-        else:
-            entry["last_failure"] = now_iso
-            entry["last_error"]   = str(error or "unknown")[:200]
-
-        log.debug(
-            "source_health.record: %s | ok=%s | items=%d | rate=%.0f%%",
-            source_name[:40], success, item_count,
-            self.success_rate(source_name) * 100,
-        )
+        except Exception as e:
+            log.warning("خطا در بارگذاری source_health: %s", e)
 
     def save(self) -> None:
-        """وضعیت را ذخیره می‌کند."""
-        self._storage.save_source_health(self._data)
+        p = Path(SOURCE_HEALTH_FILE)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = str(p) + ".tmp"
+        data = {
+            "schema_version": "5.1",
+            "updated_at":     _utcnow().isoformat(),
+            "sources": {
+                name: rec.to_dict()
+                for name, rec in self._sources.items()
+            },
+        }
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+            os.replace(tmp, str(p))
+        except Exception as e:
+            log.warning("خطا در ذخیره source_health: %s", e)
 
-    # ──────────────────────────────────────────
-    #  خواندن وضعیت
-    # ──────────────────────────────────────────
+    # ── recording ─────────────────────────────────────────────────────────────
 
-    def success_rate(self, source_name: str) -> float:
-        """نرخ موفقیت یک منبع (۰.۰ تا ۱.۰) بر اساس پنجره اخیر."""
-        entry  = self._data.get(source_name, {})
-        window = entry.get("recent_window", [])
-        if not window:
-            return 1.0
-        return sum(1 for x in window if x) / len(window)
+    def record_success(self, source_name: str) -> None:
+        """ثبت اجرای موفق برای یک منبع."""
+        if source_name not in self._sources:
+            self._sources[source_name] = SourceRecord(source_name)
+        self._sources[source_name].record(True)
 
-    def is_healthy(
-        self, source_name: str, min_rate: float = 0.3
-    ) -> bool:
-        """آیا منبع سالم است (نرخ موفقیت بالای min_rate)؟"""
-        return self.success_rate(source_name) >= min_rate
+    def record_failure(self, source_name: str, error: str = "") -> None:
+        """ثبت اجرای ناموفق برای یک منبع."""
+        if source_name not in self._sources:
+            self._sources[source_name] = SourceRecord(source_name)
+        self._sources[source_name].record(False, error)
 
-    def get_entry(self, source_name: str) -> Dict[str, Any]:
-        """اطلاعات کامل یک منبع را برمی‌گرداند."""
-        return dict(self._data.get(source_name, _empty_entry()))
+    # ── queries ───────────────────────────────────────────────────────────────
 
-    def get_all(self) -> Dict[str, Any]:
-        """اطلاعات همه منابع را برمی‌گرداند."""
-        return dict(self._data)
+    def get_status(self, source_name: str) -> str:
+        """وضعیت یک منبع: healthy / degraded / failed / unknown"""
+        rec = self._sources.get(source_name)
+        return rec.status if rec else "unknown"
 
-    def get_failed_sources(
-        self, min_rate: float = 0.3
-    ) -> List[Dict[str, Any]]:
-        """لیست منابع ناسالم را برمی‌گرداند."""
-        result = []
-        for name, entry in self._data.items():
-            rate = self.success_rate(name)
-            if rate < min_rate:
-                result.append({
-                    "name":         name,
-                    "success_rate": round(rate, 2),
-                    "last_error":   entry.get("last_error"),
-                    "last_success": entry.get("last_success"),
-                    "total_runs":   entry.get("total_runs", 0),
-                })
-        result.sort(key=lambda x: x["success_rate"])
-        return result
+    def get_failed_sources(self) -> List[str]:
+        """لیست منابعی که وضعیت failed دارند."""
+        return [
+            name for name, rec in self._sources.items()
+            if rec.status == "failed"
+        ]
 
-    def get_summary(self) -> Dict[str, Any]:
-        """
-        خلاصه وضعیت همه منابع را برمی‌گرداند.
-        برای هشدارها و healthcheck استفاده می‌شود.
-        """
-        total   = len(self._data)
-        healthy = sum(1 for n in self._data if self.is_healthy(n))
-        failed  = total - healthy
+    def get_degraded_sources(self) -> List[str]:
+        """لیست منابعی که وضعیت degraded دارند."""
+        return [
+            name for name, rec in self._sources.items()
+            if rec.status == "degraded"
+        ]
 
-        # نرخ کلی شکست
-        failure_rate = (failed / total) if total > 0 else 0.0
-
+    def get_all_statuses(self) -> Dict[str, dict]:
+        """خلاصه وضعیت همه منابع."""
         return {
-            "total_sources":  total,
-            "healthy":        healthy,
-            "failed":         failed,
-            "failure_rate":   round(failure_rate, 2),
-            "failed_sources": self.get_failed_sources(),
+            name: {
+                "status":       rec.status,
+                "success_rate": rec.success_rate,
+                "total_runs":   rec.total_runs,
+                "last_error":   rec.last_error,
+            }
+            for name, rec in self._sources.items()
         }
 
-
-# ──────────────────────────────────────────
-#  کمکی
-# ──────────────────────────────────────────
-
-def _empty_entry() -> Dict[str, Any]:
-    """entry خالی برای یک منبع جدید."""
-    return {
-        "total_runs":    0,
-        "success_runs":  0,
-        "total_items":   0,
-        "last_success":  None,
-        "last_failure":  None,
-        "last_error":    None,
-        "recent_window": [],
-    }
+    def summary(self) -> dict:
+        """خلاصه کلی سلامت منابع."""
+        total    = len(self._sources)
+        healthy  = sum(1 for r in self._sources.values() if r.status == "healthy")
+        degraded = sum(1 for r in self._sources.values() if r.status == "degraded")
+        failed   = sum(1 for r in self._sources.values() if r.status == "failed")
+        return {
+            "total":    total,
+            "healthy":  healthy,
+            "degraded": degraded,
+            "failed":   failed,
+        }
