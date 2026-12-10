@@ -12,8 +12,8 @@ from typing import List, Optional
 # ─────────────────────────────────────────────
 #  نسخه
 # ─────────────────────────────────────────────
-VERSION = "5.1.0"
-APP_NAME = "ECO Intelligence"
+VERSION   = "5.1.0"
+APP_NAME  = "ECO Intelligence"
 
 # ─────────────────────────────────────────────
 #  مسیرها
@@ -26,14 +26,20 @@ REPORTS_DIR     = os.path.join(DATA_DIR, "reports")
 MORNING_DIR     = os.path.join(REPORTS_DIR, "morning")
 EVENING_DIR     = os.path.join(REPORTS_DIR, "evening")
 
-NEWS_FILE           = os.path.join(DATA_DIR, "news.json")
-RUN_STATS_FILE      = os.path.join(DATA_DIR, "run_stats.json")
-SEEN_UIDS_FILE      = os.path.join(DATA_DIR, "seen_uids.json")
-USAGE_FILE          = os.path.join(DATA_DIR, "usage.json")
-SOURCE_HEALTH_FILE  = os.path.join(DATA_DIR, "source_health.json")
-TOPIC_CLUSTERS_FILE = os.path.join(DATA_DIR, "topic_clusters.json")
-ALERT_STATE_FILE    = os.path.join(DATA_DIR, "alert_state.json")
-ARCHIVE_INDEX_FILE  = os.path.join(REPORTS_DIR, "archive_index.json")
+NEWS_FILE            = os.path.join(DATA_DIR, "news.json")
+RUN_STATS_FILE       = os.path.join(DATA_DIR, "run_stats.json")
+SEEN_UIDS_FILE       = os.path.join(DATA_DIR, "seen_uids.json")
+USAGE_FILE           = os.path.join(DATA_DIR, "usage.json")
+SOURCE_HEALTH_FILE   = os.path.join(DATA_DIR, "source_health.json")
+TOPIC_CLUSTERS_FILE  = os.path.join(DATA_DIR, "topic_clusters.json")
+ALERT_STATE_FILE     = os.path.join(DATA_DIR, "alert_state.json")
+ARCHIVE_INDEX_FILE   = os.path.join(REPORTS_DIR, "archive_index.json")
+
+# ── Alias برای سازگاری با healthcheck.py و سایر ماژول‌ها ──────────────────
+ALERT_STATE_PATH     = ALERT_STATE_FILE        # alias
+SOURCE_HEALTH_PATH   = SOURCE_HEALTH_FILE      # alias
+TOPIC_CLUSTERS_PATH  = TOPIC_CLUSTERS_FILE     # alias
+ARCHIVE_INDEX_PATH   = ARCHIVE_INDEX_FILE      # alias
 
 AGENT_LOG_FILE   = os.path.join(LOGS_DIR, "agent.log")
 REPORTS_LOG_FILE = os.path.join(LOGS_DIR, "reports.log")
@@ -45,20 +51,20 @@ FONT_BOLD_PATH    = os.path.join(ASSETS_DIR, "Vazirmatn-Bold.ttf")
 # ─────────────────────────────────────────────
 #  تنظیمات زمانی
 # ─────────────────────────────────────────────
-TIMEZONE            = "Asia/Tehran"
-MORNING_HOUR_TEHRAN = 6
-EVENING_HOUR_TEHRAN = 18
+TIMEZONE              = "Asia/Tehran"
+MORNING_HOUR_TEHRAN   = 6
+EVENING_HOUR_TEHRAN   = 18
 REPORT_WINDOW_MINUTES = 29   # پنجره تشخیص session
 
 # ─────────────────────────────────────────────
 #  تنظیمات AI
 # ─────────────────────────────────────────────
 # gemini-2.0-flash روی endpoint v1 پاسخ 404 می‌دهد
-AI_MODEL            = "gemini-1.5-flash"
-AI_TEMPERATURE      = 0.3
-AI_MAX_OUTPUT_TOKENS = 1024
-AI_DAILY_TOKEN_BUDGET = 500_000
-AI_HOURLY_TOKEN_BUDGET = 30_000
+AI_MODEL              = "gemini-1.5-flash"
+AI_TEMPERATURE        = 0.3
+AI_MAX_OUTPUT_TOKENS  = 1024
+AI_DAILY_TOKEN_BUDGET   = 500_000
+AI_HOURLY_TOKEN_BUDGET  = 30_000
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 
@@ -67,10 +73,10 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 # ─────────────────────────────────────────────
 TELEGRAM_BOT_TOKEN   = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHANNEL_ID  = os.getenv("TELEGRAM_CHANNEL_ID", "")
-TELEGRAM_TOPIC_ID    = os.getenv("TELEGRAM_TOPIC_ID", "")   # اختیاری — برای supergroup topics
+TELEGRAM_TOPIC_ID    = os.getenv("TELEGRAM_TOPIC_ID", "")
 
 SEND_RATE_LIMIT_DELAY = 2.5    # ثانیه بین هر پیام
-SEND_RATE_LIMIT_MAX   = 5      # حداکثر تعداد retry برای جلوگیری از infinite loop 429
+SEND_RATE_LIMIT_MAX   = 5      # حداکثر retry — جلوگیری از infinite loop 429
 SEND_MAX_PER_RUN      = 30     # حداکثر خبر ارسالی در هر اجرا
 
 # ─────────────────────────────────────────────
@@ -89,8 +95,8 @@ USER_AGENT = (
 # ─────────────────────────────────────────────
 #  فیلتر کلیدواژه
 # ─────────────────────────────────────────────
-FILTER_MIN_SCORE        = 2
-FILTER_KEYWORDS_BOOST   = 1.5
+FILTER_MIN_SCORE       = 2
+FILTER_KEYWORDS_BOOST  = 1.5
 
 KEYWORDS_ENVIRONMENT_FA: List[str] = [
     "محیط زیست", "محیط‌زیست", "آلودگی", "آلودگی هوا", "آلودگی آب",
@@ -131,12 +137,12 @@ KEYWORDS_NEGATIVE_FA: List[str] = [
 # ─────────────────────────────────────────────
 #  تنظیمات گزارش
 # ─────────────────────────────────────────────
-REPORT_TOP_NEWS_COUNT    = 5
-REPORT_LOOKBACK_HOURS    = 12
-REPORT_ORGANIZATION_NAME = "سازمان حفاظت محیط زیست ایران"
+REPORT_TOP_NEWS_COUNT     = 5
+REPORT_LOOKBACK_HOURS     = 12
+REPORT_ORGANIZATION_NAME  = "سازمان حفاظت محیط زیست ایران"
 REPORT_ORGANIZATION_SHORT = "سازمان محیط زیست"
 
-PDF_PAGE_SIZE   = "A4"
+PDF_PAGE_SIZE      = "A4"
 PDF_FONT_SIZE_BODY  = 11
 PDF_FONT_SIZE_TITLE = 16
 PDF_FONT_SIZE_H1    = 14
@@ -145,23 +151,23 @@ PDF_FONT_SIZE_H2    = 12
 # ─────────────────────────────────────────────
 #  تنظیمات ذخیره‌سازی
 # ─────────────────────────────────────────────
-MAX_NEWS_ITEMS      = 5000
-MAX_RUN_STATS       = 200
-MAX_SEEN_UIDS       = 20000
+MAX_NEWS_ITEMS            = 5000
+MAX_RUN_STATS             = 200
+MAX_SEEN_UIDS             = 20000
 SOURCE_HEALTH_WINDOW_RUNS = 10
 
 # ─────────────────────────────────────────────
 #  تنظیمات موضوع‌بندی
 # ─────────────────────────────────────────────
-TOPIC_MIN_CLUSTER_SIZE = 2
-TOPIC_SIMILARITY_THRESHOLD = 0.65
-TOPIC_MAX_CLUSTERS = 50
+TOPIC_MIN_CLUSTER_SIZE      = 2
+TOPIC_SIMILARITY_THRESHOLD  = 0.65
+TOPIC_MAX_CLUSTERS          = 50
 
 # ─────────────────────────────────────────────
 #  تنظیمات هشدار
 # ─────────────────────────────────────────────
-ALERT_HIGH_PRIORITY_THRESHOLD  = 3   # تعداد خبر high priority برای هشدار
-ALERT_SOURCE_FAILURE_THRESHOLD = 0.7  # نسبت منابع fail برای هشدار
+ALERT_HIGH_PRIORITY_THRESHOLD  = 3     # تعداد خبر high priority برای هشدار
+ALERT_SOURCE_FAILURE_THRESHOLD = 0.7   # نسبت منابع fail برای هشدار
 ALERT_COOLDOWN_HOURS           = 4
 
 # ─────────────────────────────────────────────
@@ -172,6 +178,13 @@ TELEGRAM_ADMIN_IDS: List[int] = [
     for x in os.getenv("TELEGRAM_ADMIN_IDS", "").split(",")
     if x.strip().isdigit()
 ]
+
+# ─────────────────────────────────────────────
+#  تنظیمات pipeline
+# ─────────────────────────────────────────────
+PIPELINE_MAX_ANALYZE_ITEMS  = 20   # حداکثر آیتم برای آنالیز AI در هر اجرا
+PIPELINE_PRIORITY_HIGH_SCORE = 7   # امتیاز لازم برای اولویت بالا
+PIPELINE_PRIORITY_MED_SCORE  = 4
 
 # ─────────────────────────────────────────────
 #  مدل FeedConfig
@@ -299,8 +312,8 @@ _FEEDS_PROVINCIAL: List[FeedConfig] = [
 
 # ─────────────────────────────────────────────
 #  منابع بین‌المللی
-#  ─ BBC فارسی و DW فارسی اخبار غیرمرتبط ارسال می‌کردند
-#  ─ جایگزین‌شده با فیدهای تخصصی محیط‌زیست تایید‌شده
+#  ─ BBC فارسی و DW فارسی (همه اخبار) جایگزین شدند
+#    با فیدهای تخصصی محیط‌زیست تایید‌شده
 # ─────────────────────────────────────────────
 _FEEDS_INTERNATIONAL: List[FeedConfig] = [
     # BBC Persian Science — فقط علم (شامل محیط زیست)
@@ -327,7 +340,7 @@ _FEEDS_INTERNATIONAL: List[FeedConfig] = [
         weight_boost=0.8, reliability="B",
         categories=["environment", "general"],
     ),
-    # UNEP — تایید‌شده: https://www.unep.org/news-and-stories/rss.xml
+    # UNEP — URL تایید‌شده (نه rss.xml که 404 می‌دهد)
     FeedConfig(
         name="UNEP News",
         url="https://www.unep.org/news-and-stories/rss.xml",
@@ -365,50 +378,45 @@ _FEEDS_INTERNATIONAL: List[FeedConfig] = [
 #  منابع غیرفعال (Disabled) — URL نامعتبر
 # ─────────────────────────────────────────────
 _FEEDS_DISABLED: List[FeedConfig] = [
-    # doe.ir — Timeout مداوم؛ سرور کند یا فیلتر شده
     FeedConfig(
         name="سازمان محیط زیست — doe.ir",
         url="https://www.doe.ir/portal/home/?news/rss",
         language="fa", geo_scope="national",
         weight_boost=2.0, reliability="A",
         categories=["environment"],
-        enabled=False,
+        enabled=False,   # Timeout مداوم
     ),
-    # ien.ir — DNS fail
     FeedConfig(
         name="ien.ir",
         url="https://ien.ir/rss",
         language="fa", geo_scope="national",
         weight_boost=1.0, reliability="B",
         categories=["environment"],
-        enabled=False,
+        enabled=False,   # DNS fail
     ),
-    # mohitban.ir — DNS fail
     FeedConfig(
         name="mohitban.ir",
         url="https://mohitban.ir/feed",
         language="fa", geo_scope="national",
         weight_boost=1.0, reliability="B",
         categories=["environment"],
-        enabled=False,
+        enabled=False,   # DNS fail
     ),
-    # farsnews.ir — SSL mismatch (TLS untrusted)
     FeedConfig(
         name="خبرگزاری فارس",
         url="https://www.farsnews.ir/rss",
         language="fa", geo_scope="national",
         weight_boost=1.1, reliability="B",
         categories=["general", "environment"],
-        enabled=False,
+        enabled=False,   # SSL mismatch — TLS untrusted
     ),
-    # khorasannews.com — 404
     FeedConfig(
         name="روزنامه خراسان",
         url="https://www.khorasannews.com/rss",
         language="fa", geo_scope="provincial",
         weight_boost=0.9, reliability="B",
         categories=["environment"],
-        enabled=False,
+        enabled=False,   # 404
     ),
 ]
 
@@ -431,13 +439,6 @@ def get_feeds_by_scope(scope: str) -> List[FeedConfig]:
     """فیدها را بر اساس geo_scope فیلتر می‌کند."""
     return [f for f in get_all_feeds() if f.geo_scope == scope]
 
-
-# ─────────────────────────────────────────────
-#  تنظیمات pipeline
-# ─────────────────────────────────────────────
-PIPELINE_MAX_ANALYZE_ITEMS = 20   # حداکثر آیتم برای آنالیز AI در هر اجرا
-PIPELINE_PRIORITY_HIGH_SCORE = 7  # امتیاز لازم برای اولویت بالا
-PIPELINE_PRIORITY_MED_SCORE  = 4
 
 # ─────────────────────────────────────────────
 #  تأیید تنظیمات بحرانی در زمان import
