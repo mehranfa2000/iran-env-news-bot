@@ -2362,3 +2362,7 @@ TypeError: log_pipeline_end() got an unexpected keyword argument 'duration'
 2026-12-10T09:49:45Z | WARNING  | main                     | main.py:244 | log_pipeline_end خطا: log_pipeline_end() takes 4 positional arguments but 5 were given
 2026-12-10T09:49:45Z | INFO     | main                     | main.py:245 | Pipeline تمام شد | status=RunStatus.PARTIAL | new=57 | sent=57
 2026-12-10T09:49:45Z | INFO     | main                     | main.py:270 | ✅ Pipeline با موفقیت تمام شد | 1405/09/19 — 13:19
+2026-12-10 14:20:13 | INFO     | eco.pipeline         | ╔═══════════════════════════════════════════════╗
+2026-12-10 14:20:13 | INFO     | eco.pipeline         | ║   ECO INTELLIGENCE v5.1 — Pipeline ساعتی      ║
+2026-12-10 14:20:13 | INFO     | eco.pipeline         | ╚═══════════════════════════════════════════════╝
+2026-12-10 14:20:13 | INFO     | eco.pipeline         | زمان: 2026-12-10T14:20:13.614846+00:00 | شمسی: 1405/09/19
