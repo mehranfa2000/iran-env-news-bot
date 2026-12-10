@@ -1,278 +1,159 @@
-# src/report_builder.py
-# ECO INTELLIGENCE v5.1 — ساخت داده گزارش مدیریتی
-
-from __future__ import annotations
-
 import logging
-from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from datetime import timedelta
+from typing import List, Dict, Optional
+from google import genai
 
 from src.config import (
-    REPORT_LOOKBACK_HOURS,
-    REPORT_ORGANIZATION_NAME,
-    REPORT_ORGANIZATION_SHORT,
-    REPORT_TOP_NEWS_COUNT,
+    GEMINI_API_KEY, AI_MODEL, REPORT_NEWS_WINDOW_HOURS,
+    REPORT_TOP_NEWS_COUNT, REPORT_MAX_TOPICS,
+    ORGANIZATION_NAME, REPORT_VERSION, REPORT_AUTHOR
 )
-from src.models import NewsItem
-from src.storage import Storage
-from src.topic_tracker import TopicTracker
+from src.models import NewsItem, ReportData, RunStats
+from src.storage import NewsStorage
 from src.source_health import SourceHealthTracker
-from src.usage import UsageTracker
-from src.utils import now_shamsi, now_shamsi_full, now_tehran, _utcnow
+from src.topic_tracker import TopicTracker
+from src.utils import get_now, get_shamsi_date
 
-log = logging.getLogger("eco.pipeline.report_builder")
+logger = logging.getLogger("ECO-Intelligence")
 
-
-# ══════════════════════════════════════════════════════════════════════
-#  مدل داده گزارش
-# ══════════════════════════════════════════════════════════════════════
-
-@dataclass
-class ReportData:
-    """ساختار داده کامل یک گزارش مدیریتی."""
-
-    # اطلاعات پایه
-    session: str                      # "morning" | "evening"
-    shamsi_date: str                  # «۱۴۰۵/۰۹/۱۹»
-    shamsi_datetime: str              # «۱۴۰۵/۰۹/۱۹ — ۰۶:۳۰»
-    organization: str = REPORT_ORGANIZATION_NAME
-    organization_short: str = REPORT_ORGANIZATION_SHORT
-
-    # آمار کمی
-    total_news: int = 0
-    national_news: int = 0
-    international_news: int = 0
-    high_priority_count: int = 0
-    medium_priority_count: int = 0
-    low_priority_count: int = 0
-    positive_sentiment: int = 0
-    negative_sentiment: int = 0
-    neutral_sentiment: int = 0
-    ai_analyzed_count: int = 0
-    sources_active: int = 0
-    sources_total: int = 0
-
-    # محتوا
-    top_news: List[NewsItem] = field(default_factory=list)
-    all_news: List[NewsItem] = field(default_factory=list)
-    topics: List[Dict[str, Any]] = field(default_factory=list)
-    action_items: List[str] = field(default_factory=list)
-
-    # تحلیل کیفی
-    executive_summary: str = ""
-    key_findings: List[str] = field(default_factory=list)
-    recommendations: List[str] = field(default_factory=list)
-
-    # وضعیت سیستم
-    source_health: Dict[str, Any] = field(default_factory=dict)
-    ai_usage: Dict[str, Any] = field(default_factory=dict)
-    run_stats: List[Dict[str, Any]] = field(default_factory=list)
-
-
-# ══════════════════════════════════════════════════════════════════════
-#  تابع اصلی
-# ══════════════════════════════════════════════════════════════════════
-
-def build_report(session: str) -> ReportData:
+class ReportBuilder:
     """
-    داده کامل یک گزارش مدیریتی را می‌سازد.
-
-    Args:
-        session: "morning" | "evening"
-
-    Returns:
-        ReportData آماده برای PDF/Word
+    سازنده داده‌های گزارش مدیریتی.
+    این کلاس اطلاعات را از دیتابیس و تحلیل‌گرها جمع‌آوری کرده و خلاصه هوش مصنوعی را تولید می‌کند.
     """
-    log.info("ساخت گزارش: session=%s", session)
 
-    storage = Storage()
-    health  = SourceHealthTracker()
-    usage   = UsageTracker()
-    topics  = TopicTracker()
+    def __init__(self, storage: NewsStorage):
+        self.storage = storage
+        self.health_tracker = SourceHealthTracker()
+        self.topic_tracker = TopicTracker()
+        self.client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
 
-    report = ReportData(
-        session=session,
-        shamsi_date=now_shamsi(),
-        shamsi_datetime=now_shamsi_full(),
-    )
+    def build_report_data(self, session: str) -> Optional[ReportData]:
+        """ساخت پکیج کامل داده‌های گزارش برای یک بازه زمانی."""
+        now = get_now()
+        window_start = now - timedelta(hours=REPORT_NEWS_WINDOW_HOURS)
+        
+        # ۱. استخراج اخبار بازه زمانی
+        all_news = self.storage.load_all_news()
+        session_news = [
+            n for n in all_news 
+            if datetime.fromisoformat(n.published_at) >= window_start
+        ]
+        
+        if not session_news:
+            logger.warning(f"No news found for {session} report window.")
+            # حتی اگر خبری نباشد، گزارش خالی با آمار صفر ساخته می‌شود
+        
+        # ۲. تحلیل آماری
+        stats_data = self._calculate_stats(session_news)
+        
+        # ۳. استخراج ۵ خبر برتر (بر اساس اولویت و امتیاز کلمات کلیدی)
+        top_news = sorted(
+            session_news, 
+            key=lambda x: ({"high": 3, "medium": 2, "low": 1}.get(x.priority, 0), x.keyword_score),
+            reverse=True
+        )[:REPORT_TOP_NEWS_COUNT]
+        
+        # ۴. موضوعات داغ
+        trending_topics = self.topic_tracker.get_trending_topics(
+            window_hours=REPORT_NEWS_WINDOW_HOURS, 
+            limit=REPORT_MAX_TOPICS
+        )
+        
+        # ۵. وضعیت منابع
+        health_status = self.health_tracker.get_health_summary()
+        
+        # ۶. تولید خلاصه مدیریتی و پیشنهادات توسط AI
+        ai_summary, recommendations = self._generate_ai_synthesis(session_news, trending_topics)
+        
+        # ۷. دریافت آمار آخرین اجراها
+        run_history = self.storage.load_run_stats()
+        latest_runs = run_history[-5:] if isinstance(run_history, list) else []
 
-    # ── اخبار ─────────────────────────────────────────────────────────
-    news_items = storage.get_recent_news(
-        hours=REPORT_LOOKBACK_HOURS,
-        max_items=500,
-    )
-    report.all_news = news_items
-
-    # ── آمار کمی ──────────────────────────────────────────────────────
-    _fill_stats(report, news_items)
-
-    # ── برترین خبرها ──────────────────────────────────────────────────
-    report.top_news = _select_top_news(news_items, REPORT_TOP_NEWS_COUNT)
-
-    # ── موضوعات ───────────────────────────────────────────────────────
-    report.topics = topics.get_top_topics(top_n=8)
-
-    # ── اقدامات مورد نیاز ─────────────────────────────────────────────
-    report.action_items = _extract_actions(news_items)
-
-    # ── تحلیل کیفی ───────────────────────────────────────────────────
-    _fill_qualitative(report)
-
-    # ── وضعیت سیستم ──────────────────────────────────────────────────
-    report.source_health = health.get_summary()
-    report.ai_usage      = usage.get_summary()
-    report.run_stats     = storage.get_run_stats(last_n=12)
-
-    log.info(
-        "گزارش آماده: %d خبر | %d اولویت‌بالا | %d اقدام",
-        report.total_news,
-        report.high_priority_count,
-        len(report.action_items),
-    )
-    return report
-
-
-# ══════════════════════════════════════════════════════════════════════
-#  توابع کمکی
-# ══════════════════════════════════════════════════════════════════════
-
-def _fill_stats(report: ReportData, items: List[NewsItem]) -> None:
-    """آمار کمی گزارش را پر می‌کند."""
-    from src.config import PIPELINE_PRIORITY_HIGH_SCORE, PIPELINE_PRIORITY_MED_SCORE
-
-    report.total_news = len(items)
-
-    for item in items:
-        # محدوده جغرافیایی
-        if item.geo_scope in ("national", "provincial"):
-            report.national_news += 1
-        else:
-            report.international_news += 1
-
-        # اولویت
-        score = item.priority_score or 0
-        if score >= PIPELINE_PRIORITY_HIGH_SCORE:
-            report.high_priority_count += 1
-        elif score >= PIPELINE_PRIORITY_MED_SCORE:
-            report.medium_priority_count += 1
-        else:
-            report.low_priority_count += 1
-
-        # sentiment
-        if item.sentiment == "منفی":
-            report.negative_sentiment += 1
-        elif item.sentiment == "مثبت":
-            report.positive_sentiment += 1
-        else:
-            report.neutral_sentiment += 1
-
-        # AI
-        if item.ai_analyzed:
-            report.ai_analyzed_count += 1
-
-
-def _select_top_news(
-    items: List[NewsItem], top_n: int
-) -> List[NewsItem]:
-    """برترین خبرها را بر اساس priority_score انتخاب می‌کند."""
-    sorted_items = sorted(
-        items,
-        key=lambda x: (x.priority_score or 0),
-        reverse=True,
-    )
-    return sorted_items[:top_n]
-
-
-def _extract_actions(items: List[NewsItem]) -> List[str]:
-    """پیشنهادات اقدام را از خبرهای تحلیل‌شده استخراج می‌کند."""
-    actions: List[str] = []
-    seen: set = set()
-
-    for item in items:
-        if item.action_needed:
-            action = item.action_needed.strip()
-            # حذف تکراری
-            key = action[:50].lower()
-            if key not in seen and len(action) > 10:
-                seen.add(key)
-                actions.append(action)
-
-        if len(actions) >= 10:
-            break
-
-    return actions
-
-
-def _fill_qualitative(report: ReportData) -> None:
-    """تحلیل کیفی و خلاصه مدیریتی را پر می‌کند."""
-
-    session_label = "صبح" if report.session == "morning" else "عصر"
-
-    # خلاصه مدیریتی
-    neg_pct = (
-        (report.negative_sentiment / report.total_news * 100)
-        if report.total_news > 0 else 0
-    )
-    pos_pct = (
-        (report.positive_sentiment / report.total_news * 100)
-        if report.total_news > 0 else 0
-    )
-
-    report.executive_summary = (
-        f"در گزارش {session_label} مورخ {report.shamsi_date}، "
-        f"مجموع {report.total_news} خبر محیط‌زیستی پایش شد. "
-        f"{report.high_priority_count} خبر با اولویت بالا شناسایی گردید. "
-        f"فضای رسانه‌ای {neg_pct:.0f}٪ منفی و {pos_pct:.0f}٪ مثبت بود."
-    )
-
-    # یافته‌های کلیدی
-    findings: List[str] = []
-
-    if report.high_priority_count > 0:
-        findings.append(
-            f"{report.high_priority_count} خبر با اولویت فوری "
-            f"نیازمند توجه مدیریت است"
+        return ReportData(
+            session=session,
+            shamsi_date=get_shamsi_date(now),
+            generated_at=now.isoformat(),
+            window_hours=REPORT_NEWS_WINDOW_HOURS,
+            total_articles=len(all_news),
+            new_articles=len(session_news),
+            sources_active=health_status["active_sources"],
+            sources_total=health_status["total_sources"],
+            top_news=top_news,
+            topics_summary=trending_topics,
+            sentiment_counts=stats_data["sentiment"],
+            priority_counts=stats_data["priority"],
+            geo_counts=stats_data["geo"],
+            source_stats=health_status["status_map"],
+            ai_summary=ai_summary,
+            recommendations=recommendations,
+            run_stats=latest_runs
         )
 
-    if report.negative_sentiment > report.positive_sentiment:
-        findings.append(
-            f"فضای رسانه‌ای غالباً منفی است "
-            f"({report.negative_sentiment} خبر منفی)"
-        )
-    elif report.positive_sentiment > 0:
-        findings.append(
-            f"{report.positive_sentiment} خبر مثبت و "
-            f"موفقیت‌آمیز در حوزه محیط زیست گزارش شد"
-        )
+    def _calculate_stats(self, news_list: List[NewsItem]) -> Dict[str, Dict[str, int]]:
+        """محاسبه توزیع آماری پارامترهای مختلف."""
+        stats = {
+            "sentiment": {"positive": 0, "neutral": 0, "negative": 0},
+            "priority": {"high": 0, "medium": 0, "low": 0},
+            "geo": {"national": 0, "provincial": 0, "international": 0}
+        }
+        
+        for item in news_list:
+            if item.sentiment in stats["sentiment"]:
+                stats["sentiment"][item.sentiment] += 1
+            if item.priority in stats["priority"]:
+                stats["priority"][item.priority] += 1
+            if item.geo_scope in stats["geo"]:
+                stats["geo"][item.geo_scope] += 1
+                
+        return stats
 
-    if report.national_news > 0:
-        findings.append(
-            f"{report.national_news} خبر داخلی و "
-            f"{report.international_news} خبر بین‌المللی پایش شد"
-        )
+    def _generate_ai_synthesis(self, news: List[NewsItem], topics: List[Dict]) -> (str, List[str]):
+        """استفاده از هوش مصنوعی برای سنتز اخبار و ارائه پیشنهاد اقدام."""
+        if not self.client or not news:
+            return "خلاصه به دلیل محدودیت فنی یا نبود خبر در این بازه تولید نشد.", ["بررسی دستی اخبار مهم."]
 
-    report.key_findings = findings
+        # ساخت متنی از عناوین برای ورودی AI
+        titles_blob = "\n".join([f"- {n.title} (منبع: {n.source_name} | اولویت: {n.priority})" for n in news[:40]])
+        topics_str = ", ".join([t['name'] for t in topics])
 
-    # توصیه‌ها
-    recs: List[str] = []
+        prompt = f"""
+        شما تحلیلگر ارشد سازمان حفاظت محیط زیست هستید. 
+        با توجه به لیست عناوین اخبار زیر که در ۲۴ ساعت اخیر منتشر شده و موضوعات داغ ({topics_str}):
+        
+        {titles_blob}
+        
+        وظایف:
+        ۱. یک 'خلاصه مدیریتی' (Executive Summary) در ۳ تا ۴ جمله بنویسید که فضای رسانه‌ای محیط زیست کشور را در این بازه تحلیل کند. لحن رسمی و تحلیلی باشد.
+        ۲. بر اساس اخبار، ۳ مورد 'پیشنهاد اقدام' (Actionable Recommendations) کوتاه و عملیاتی برای مدیران سازمان بنویسید.
+        
+        پاسخ را دقیقاً در قالب زیر بدهید:
+        SUMMARY: [متن خلاصه]
+        ACTIONS:
+        - [پیشنهاد ۱]
+        - [پیشنهاد ۲]
+        - [پیشنهاد ۳]
+        """
 
-    if report.high_priority_count >= 3:
-        recs.append(
-            "تشکیل جلسه فوری با معاونت‌های مرتبط برای بررسی اخبار بحرانی"
-        )
+        try:
+            response = self.client.models.generate_content(
+                model=AI_MODEL,
+                contents=prompt
+            )
+            text = response.text
+            
+            # پارس کردن پاسخ
+            summary_part = "خلاصه در دسترس نیست."
+            actions = []
+            
+            if "SUMMARY:" in text and "ACTIONS:" in text:
+                parts = text.split("ACTIONS:")
+                summary_part = parts[0].replace("SUMMARY:", "").strip()
+                actions_text = parts[1].strip()
+                actions = [line.strip("- ").strip() for line in actions_text.split("\n") if line.strip()]
+            
+            return summary_part, actions[:3]
 
-    if report.action_items:
-        recs.append(
-            f"پیگیری {len(report.action_items)} اقدام شناسایی‌شده "
-            f"در این دوره پایش"
-        )
-
-    source_health = report.source_health
-    if source_health.get("failure_rate", 0) > 0.5:
-        recs.append(
-            "بررسی و رفع مشکل منابع خبری غیرفعال برای بهبود پوشش رسانه‌ای"
-        )
-
-    recs.append("ارسال گزارش به کارشناسان استانی برای اقدام محلی")
-
-    report.recommendations = recs
+        except Exception as e:
+            logger.error(f"AI Synthesis failed: {e}")
+            return "خطا در تحلیل هوشمند محتوا.", ["پیگیری خبرهای دارای اولویت بالا."]
