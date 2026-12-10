@@ -1,27 +1,16 @@
 # .github/workflows/morning-report.yml
 # Smart Media Monitoring System v5.1.0
 # گزارش مدیریتی صبح — هدف: ۰۶:۰۰ به وقت تهران
-#
-# نکته مهم: cron در GitHub Actions بر اساس UTC است.
-# تهران:
-# - نیمه اول سال (DST): UTC+4:30  → 06:00 تهران = 01:30 UTC
-# - نیمه دوم سال (بدون DST): UTC+3:30 → 06:00 تهران = 02:30 UTC
-#
-# برای اینکه در تمام سال درست اجرا شود، دو cron تعریف می‌کنیم
-# و داخل report_runner.py هم با detect_report_session کنترل پنجره انجام می‌شود.
 
 name: Morning Management Report (06:00 Tehran) v5.1
 
 on:
   workflow_dispatch:
   schedule:
-    # ۰۶:۰۰ تهران در حالت DST (UTC+4:30) => ۰۱:۳۰ UTC
     - cron: "30 1 * * *"
-    # ۰۶:۰۰ تهران در حالت Standard (UTC+3:30) => ۰۲:۳۰ UTC
     - cron: "30 2 * * *"
 
 concurrency:
-  # جلوگیری از race condition در commit پوشه data/
   group: data-commit
   cancel-in-progress: false
 
@@ -74,7 +63,6 @@ jobs:
           TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
           TELEGRAM_TOPIC_ID: ${{ secrets.TELEGRAM_TOPIC_ID }}
         run: |
-          # اگر هشدار داشتیم به تلگرام بفرست (ولی build را fail نکن)
           python healthcheck.py --notify --quiet --json || true
 
       - name: Commit updated reports + indexes + logs
@@ -91,4 +79,5 @@ jobs:
           fi
 
           git commit -m "report: morning management report [skip ci]"
+          git pull --rebase origin main || true
           git push
