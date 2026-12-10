@@ -1,82 +1,83 @@
-# .github/workflows/main.yml
-# Smart Media Monitoring System v5.1.0
-# پایش ساعتی ۲۴/۷
-
-name: Hourly Monitoring Pipeline (v5.1)
+name: 🌿 ECO Intelligence — Hourly Pipeline
 
 on:
-  workflow_dispatch:
   schedule:
-    - cron: "0 * * * *"
-
-concurrency:
-  group: data-commit
-  cancel-in-progress: false
+    # هر ساعت یک‌بار (UTC)
+    - cron: '0 * * * *'
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: 'Reason for manual trigger'
+        required: false
+        default: 'Manual test run'
 
 permissions:
   contents: write
 
 jobs:
-  run-hourly-pipeline:
+  pipeline:
+    name: Run Hourly News Pipeline
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
 
     steps:
-      - name: Checkout repo
+      - name: 📥 Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+          token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Set up Python
+      - name: 🐍 Setup Python 3.11
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: '3.11'
+          cache: 'pip'
 
-      - name: Install dependencies
+      - name: 📦 Install dependencies
         run: |
-          python -m pip install --upgrade pip
+          pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Ensure directories
+      - name: 📁 Ensure data directories exist
         run: |
-          mkdir -p data
           mkdir -p data/reports/morning
           mkdir -p data/reports/evening
+          mkdir -p data/temp
           mkdir -p logs
-          mkdir -p assets
 
-      - name: Run hourly pipeline
+      - name: 🚀 Run pipeline
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
           TELEGRAM_TOPIC_ID: ${{ secrets.TELEGRAM_TOPIC_ID }}
-        run: |
-          python main.py
+          TELEGRAM_ADMIN_IDS: ${{ secrets.TELEGRAM_ADMIN_IDS }}
+        run: python main.py
 
-      - name: Run healthcheck (non-blocking)
-        if: always()
+      - name: 💾 Commit updated data files
+        run: |
+          git config user.name "ECO-Intelligence-Bot"
+          git config user.email "eco-bot@users.noreply.github.com"
+          git add data/news.json \
+                  data/run_stats.json \
+                  data/seen_uids.json \
+                  data/usage.json \
+                  data/source_health.json \
+                  data/topic_clusters.json \
+                  data/alert_state.json \
+                  || true
+          git diff --staged --quiet && echo "No changes to commit" && exit 0
+          git commit -m "⚡ Hourly pipeline data — $(date -u '+%Y-%m-%d %H:%M UTC')"
+          git pull --rebase origin main
+          git push origin main
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
-          TELEGRAM_TOPIC_ID: ${{ secrets.TELEGRAM_TOPIC_ID }}
-        run: |
-          python healthcheck.py --quiet --json || true
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Commit updated data + logs
+      - name: 📋 Upload run log
         if: always()
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
-          git add -A data logs || true
-
-          if git diff --cached --quiet; then
-            echo "No changes to commit."
-            exit 0
-          fi
-
-          git commit -m "chore: hourly monitoring update [skip ci]"
-          git pull --rebase origin main || true
-          git push
+        uses: actions/upload-artifact@v4
+        with:
+          name: pipeline-log-${{ github.run_id }}
+          path: logs/agent.log
+          retention-days: 7
+          if-no-files-found: ignore
