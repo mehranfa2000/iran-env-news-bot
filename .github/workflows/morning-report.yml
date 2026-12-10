@@ -1,0 +1,94 @@
+# .github/workflows/morning-report.yml
+# Smart Media Monitoring System v5.1.0
+# گزارش مدیریتی صبح — هدف: ۰۶:۰۰ به وقت تهران
+#
+# نکته مهم: cron در GitHub Actions بر اساس UTC است.
+# تهران:
+# - نیمه اول سال (DST): UTC+4:30  → 06:00 تهران = 01:30 UTC
+# - نیمه دوم سال (بدون DST): UTC+3:30 → 06:00 تهران = 02:30 UTC
+#
+# برای اینکه در تمام سال درست اجرا شود، دو cron تعریف می‌کنیم
+# و داخل report_runner.py هم با detect_report_session کنترل پنجره انجام می‌شود.
+
+name: Morning Management Report (06:00 Tehran) v5.1
+
+on:
+  workflow_dispatch:
+  schedule:
+    # ۰۶:۰۰ تهران در حالت DST (UTC+4:30) => ۰۱:۳۰ UTC
+    - cron: "30 1 * * *"
+    # ۰۶:۰۰ تهران در حالت Standard (UTC+3:30) => ۰۲:۳۰ UTC
+    - cron: "30 2 * * *"
+
+concurrency:
+  # جلوگیری از race condition در commit پوشه data/
+  group: data-commit
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-morning-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Ensure directories
+        run: |
+          mkdir -p data
+          mkdir -p data/reports/morning
+          mkdir -p data/reports/evening
+          mkdir -p logs
+          mkdir -p assets
+
+      - name: Build + send morning report
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+          TELEGRAM_TOPIC_ID: ${{ secrets.TELEGRAM_TOPIC_ID }}
+        run: |
+          python report_runner.py --session morning
+
+      - name: Run healthcheck notify (non-blocking)
+        if: always()
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+          TELEGRAM_TOPIC_ID: ${{ secrets.TELEGRAM_TOPIC_ID }}
+        run: |
+          # اگر هشدار داشتیم به تلگرام بفرست (ولی build را fail نکن)
+          python healthcheck.py --notify --quiet --json || true
+
+      - name: Commit updated reports + indexes + logs
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git add -A data logs || true
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+
+          git commit -m "report: morning management report [skip ci]"
+          git push
