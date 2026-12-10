@@ -1,6 +1,7 @@
 # src/storage.py
 # ECO Intelligence v5.1 — Storage Manager
-# add_news_items → (List[NewsItem], int): لیست خبرهای جدید + تعداد تکراری
+# add_news_items → (List[NewsItem], int)
+# load_run_stats → هر دو فرمت list و dict را می‌پذیرد
 
 from __future__ import annotations
 
@@ -46,26 +47,25 @@ def _save_json(path: str | Path, data, indent: int = 2) -> None:
 # ─── NewsItem serialization ────────────────────────────────────────────────────
 
 def _item_to_dict(item: NewsItem) -> dict:
-    d = {
-        "uid":         item.uid,
-        "title":       item.title,
-        "url":         item.url,
-        "source_name": item.source_name,
-        "language":    item.language,
-        "published_at": item.published_at.isoformat() if item.published_at else None,
-        "fetched_at":  item.fetched_at.isoformat() if item.fetched_at else None,
-        "summary":     item.summary,
-        "full_text":   item.full_text,
-        "keywords":    item.keywords,
-        "sentiment":   item.sentiment,
-        "priority":    item.priority,
-        "geo_scope":   item.geo_scope,
-        "topics":      item.topics,
-        "ai_analyzed": item.ai_analyzed,
-        "sent_at":     item.sent_at.isoformat() if item.sent_at else None,
+    return {
+        "uid":           item.uid,
+        "title":         item.title,
+        "url":           item.url,
+        "source_name":   item.source_name,
+        "language":      item.language,
+        "published_at":  item.published_at.isoformat() if item.published_at else None,
+        "fetched_at":    item.fetched_at.isoformat()   if item.fetched_at   else None,
+        "summary":       item.summary,
+        "full_text":     item.full_text,
+        "keywords":      item.keywords,
+        "sentiment":     item.sentiment,
+        "priority":      item.priority,
+        "geo_scope":     item.geo_scope,
+        "topics":        item.topics,
+        "ai_analyzed":   item.ai_analyzed,
+        "sent_at":       item.sent_at.isoformat()      if item.sent_at      else None,
         "keyword_score": getattr(item, "keyword_score", 0),
     }
-    return d
 
 
 def _dict_to_item(d: dict) -> NewsItem:
@@ -108,13 +108,14 @@ class Storage:
     """مدیریت ذخیره‌سازی اخبار، آمار اجرا و شناسه‌های دیده‌شده."""
 
     def __init__(self) -> None:
-        # اطمینان از وجود پوشه data
         Path(NEWS_FILE).parent.mkdir(parents=True, exist_ok=True)
 
     # ── seen UIDs ──────────────────────────────────────────────────────────────
 
     def _load_seen(self) -> set[str]:
         data = _load_json(SEEN_UIDS_FILE, {"uids": []})
+        if isinstance(data, list):
+            return set(data)
         return set(data.get("uids", []))
 
     def _save_seen(self, seen: set[str]) -> None:
@@ -123,10 +124,14 @@ class Storage:
     # ── news items ─────────────────────────────────────────────────────────────
 
     def load_news_items(self) -> List[NewsItem]:
-        """بارگذاری همه اخبار ذخیره‌شده."""
         data = _load_json(NEWS_FILE, {"items": []})
+        # پشتیبانی از فرمت قدیمی (list مستقیم)
+        if isinstance(data, list):
+            raw_items = data
+        else:
+            raw_items = data.get("items", [])
         items = []
-        for d in data.get("items", []):
+        for d in raw_items:
             try:
                 items.append(_dict_to_item(d))
             except Exception:
@@ -134,26 +139,25 @@ class Storage:
         return items
 
     def save_news_items(self, items: List[NewsItem]) -> None:
-        """ذخیره لیست اخبار (بیشینه MAX_NEWS_ITEMS)."""
         trimmed = items[-MAX_NEWS_ITEMS:]
         _save_json(NEWS_FILE, {
             "schema_version": "5.1",
-            "updated_at": _utcnow().isoformat(),
-            "total": len(trimmed),
-            "items": [_item_to_dict(i) for i in trimmed],
+            "updated_at":     _utcnow().isoformat(),
+            "total":          len(trimmed),
+            "items":          [_item_to_dict(i) for i in trimmed],
         })
 
     def add_news_items(
         self, candidates: List[NewsItem]
     ) -> Tuple[List[NewsItem], int]:
         """
-        افزودن خبرهای جدید (غیرتکراری) به ذخیره‌گاه.
+        افزودن خبرهای جدید به ذخیره‌گاه.
 
         Returns
         -------
         (new_items, dupes_count)
-            new_items    : لیست خبرهایی که واقعاً جدید بودند و ذخیره شدند
-            dupes_count  : تعداد تکراری‌هایی که نادیده گرفته شدند
+            new_items    : لیست خبرهایی که واقعاً جدید بودند
+            dupes_count  : تعداد تکراری‌ها
         """
         seen: set[str] = self._load_seen()
         existing: List[NewsItem] = self.load_news_items()
@@ -175,32 +179,19 @@ class Storage:
 
         return new_items, dupes
 
-    def get_recent_items(
-        self,
-        hours: int = 24,
-        limit: int = 500,
-    ) -> List[NewsItem]:
-        """اخبار N ساعت اخیر را برمی‌گرداند."""
+    def get_recent_items(self, hours: int = 24, limit: int = 500) -> List[NewsItem]:
         from datetime import timedelta
         cutoff = _utcnow() - timedelta(hours=hours)
         all_items = self.load_news_items()
-        recent = [
-            i for i in all_items
-            if i.fetched_at and i.fetched_at >= cutoff
-        ]
+        recent = [i for i in all_items if i.fetched_at and i.fetched_at >= cutoff]
         return recent[-limit:]
 
     def get_unsent_items(self, limit: int = 50) -> List[NewsItem]:
-        """اخبار تحلیل‌شده ولی ارسال‌نشده."""
         all_items = self.load_news_items()
-        unsent = [
-            i for i in all_items
-            if i.ai_analyzed and not i.sent_at
-        ]
+        unsent = [i for i in all_items if i.ai_analyzed and not i.sent_at]
         return unsent[-limit:]
 
     def mark_items_sent(self, uids: List[str]) -> None:
-        """ثبت زمان ارسال برای خبرهای مشخص‌شده."""
         uid_set = set(uids)
         now = _utcnow()
         items = self.load_news_items()
@@ -213,7 +204,6 @@ class Storage:
             self.save_news_items(items)
 
     def mark_items_analyzed(self, analyzed: List[NewsItem]) -> None:
-        """به‌روزرسانی اطلاعات تحلیل‌شده برای خبرها."""
         uid_map = {i.uid: i for i in analyzed}
         items = self.load_news_items()
         changed = False
@@ -235,15 +225,26 @@ class Storage:
     # ── run stats ──────────────────────────────────────────────────────────────
 
     def load_run_stats(self) -> List[dict]:
-        """بارگذاری تاریخچه اجراها."""
-        data = _load_json(RUN_STATS_FILE, {"runs": []})
-        return data.get("runs", [])
+        """
+        بارگذاری تاریخچه اجراها.
+        هر دو فرمت پشتیبانی می‌شود:
+          - قدیمی: JSON مستقیماً یک list بود
+          - جدید:  {"schema_version": "5.1", "runs": [...]}
+        """
+        raw = _load_json(RUN_STATS_FILE, {"runs": []})
+        # فرمت قدیمی: فایل مستقیماً یک list است
+        if isinstance(raw, list):
+            return raw
+        # فرمت جدید: dict با کلید "runs"
+        runs = raw.get("runs", [])
+        if isinstance(runs, list):
+            return runs
+        return []
 
     def save_run_stats(self, stats: RunStats) -> None:
-        """افزودن آمار یک اجرا به تاریخچه (بیشینه ۱۰۰ اجرا)."""
         runs = self.load_run_stats()
         entry = {
-            "started_at":        stats.started_at.isoformat() if stats.started_at else None,
+            "started_at":        stats.started_at.isoformat()  if stats.started_at  else None,
             "finished_at":       stats.finished_at.isoformat() if stats.finished_at else None,
             "duration_seconds":  round(stats.duration_seconds, 2),
             "status":            str(stats.status.value) if hasattr(stats.status, "value") else str(stats.status),
@@ -261,22 +262,28 @@ class Storage:
         runs = runs[-100:]
         _save_json(RUN_STATS_FILE, {
             "schema_version": "5.1",
-            "updated_at": _utcnow().isoformat(),
-            "runs": runs,
+            "updated_at":     _utcnow().isoformat(),
+            "runs":           runs,
         })
 
     def get_last_run(self) -> Optional[dict]:
-        """آخرین اجرای ثبت‌شده."""
         runs = self.load_run_stats()
-        return runs[-1] if runs else None
+        if not runs:
+            return None
+        last = runs[-1]
+        # اطمینان از اینکه dict است (نه string یا چیز دیگری)
+        if isinstance(last, dict):
+            return last
+        return None
 
     def get_success_rate_24h(self) -> float:
-        """نرخ موفقیت اجراهای ۲۴ ساعت اخیر."""
         from datetime import timedelta
         cutoff = _utcnow() - timedelta(hours=24)
         runs = self.load_run_stats()
         recent = []
         for r in runs:
+            if not isinstance(r, dict):
+                continue
             try:
                 started = datetime.fromisoformat(r.get("started_at", ""))
                 if started.tzinfo is None:
