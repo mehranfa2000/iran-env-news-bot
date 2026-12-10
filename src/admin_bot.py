@@ -1,186 +1,93 @@
-# src/admin_bot.py
-# ECO INTELLIGENCE v5.1 — ربات ادمین تلگرام
-
-from __future__ import annotations
-
 import logging
-from typing import Any, Dict, List
-
+import requests
+from typing import List, Optional
 from src.config import (
-    TELEGRAM_ADMIN_IDS,
-    TELEGRAM_BOT_TOKEN,
-    VERSION,
+    TELEGRAM_BOT_TOKEN, TELEGRAM_ADMIN_IDS, 
+    ORGANIZATION_NAME, REPORT_VERSION
 )
-from src.utils import now_shamsi_full, _utcnow
+from src.models import RunStats
 
-log = logging.getLogger("eco.pipeline.admin_bot")
+logger = logging.getLogger("ECO-Intelligence")
 
-
-# ══════════════════════════════════════════════════════════════════════
-#  توابع اصلی
-# ══════════════════════════════════════════════════════════════════════
-
-def send_admin_message(text: str, parse_mode: str = "HTML") -> bool:
+class AdminBot:
     """
-    پیام را به همه ادمین‌ها می‌فرستد.
-
-    Returns:
-        True اگر حداقل یک ادمین پیام را دریافت کرد
+    بات مدیریت جهت ارسال گزارش‌های سیستمی و هشدارها به ادمین‌ها.
+    این کلاس مستقیماً از Telegram Bot API استفاده می‌کند.
     """
-    if not TELEGRAM_ADMIN_IDS:
-        log.debug("TELEGRAM_ADMIN_IDS خالی است")
-        return False
 
-    if not TELEGRAM_BOT_TOKEN:
-        log.error("TELEGRAM_BOT_TOKEN تنظیم نشده")
-        return False
+    def __init__(self):
+        self.token = TELEGRAM_BOT_TOKEN
+        self.admin_ids = TELEGRAM_ADMIN_IDS
+        self.api_url = f"https://api.telegram.org/bot{self.token}"
 
-    import requests
-
-    success = False
-    for admin_id in TELEGRAM_ADMIN_IDS:
+    def _send_request(self, method: str, payload: dict, files: dict = None) -> bool:
+        """ارسال درخواست به تلگرام با مدیریت خطا."""
+        if not self.token or not self.admin_ids:
+            return False
+            
         try:
-            url  = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
-            resp = requests.post(
-                url,
-                json={
-                    "chat_id":    admin_id,
-                    "text":       text,
-                    "parse_mode": parse_mode,
-                    "disable_web_page_preview": True,
-                },
-                timeout=10,
-            )
-            if resp.status_code == 200:
-                success = True
-                log.debug("پیام ادمین ارسال شد به %d", admin_id)
-            else:
-                log.warning(
-                    "ارسال به ادمین %d خطا: %d",
-                    admin_id, resp.status_code,
-                )
-        except Exception as exc:
-            log.error("ارسال به ادمین %d exception: %s", admin_id, exc)
+            url = f"{self.api_url}/{method}"
+            response = requests.post(url, data=payload, files=files, timeout=20)
+            return response.status_code == 200
+        except Exception as e:
+            logger.error(f"AdminBot API error ({method}): {e}")
+            return False
 
-    return success
+    def send_admin_message(self, text: str):
+        """ارسال پیام متنی به تمام ادمین‌ها."""
+        for admin_id in self.admin_ids:
+            payload = {
+                "chat_id": admin_id,
+                "text": text,
+                "parse_mode": "HTML"
+            }
+            self._send_request("sendMessage", payload)
 
-
-def notify_pipeline_start() -> None:
-    """اطلاع‌رسانی شروع pipeline به ادمین‌ها."""
-    msg = (
-        f"▶️ <b>Pipeline شروع شد</b>\n"
-        f"🕐 {now_shamsi_full()}\n"
-        f"📦 نسخه {VERSION}"
-    )
-    send_admin_message(msg)
-
-
-def notify_pipeline_end(stats: Any) -> None:
-    """اطلاع‌رسانی پایان pipeline به ادمین‌ها."""
-    from src.models import RunStatus
-
-    status = getattr(stats, "status", None)
-    icon   = "✅" if status == RunStatus.SUCCESS else (
-             "⚠️" if status == RunStatus.PARTIAL else "❌"
-    )
-
-    msg = (
-        f"{icon} <b>Pipeline تمام شد</b>\n"
-        f"🕐 {now_shamsi_full()}\n"
-        f"📊 وضعیت: {status}\n"
-        f"📰 جمع‌آوری: {getattr(stats, 'articles_fetched', 0)}\n"
-        f"✅ جدید: {getattr(stats, 'articles_new', 0)}\n"
-        f"📤 ارسال: {getattr(stats, 'articles_sent', 0)}\n"
-        f"⏱ زمان: {getattr(stats, 'duration_seconds', 0):.1f}s"
-    )
-    send_admin_message(msg)
-
-
-def notify_report_ready(
-    session: str,
-    pdf_path: str = "",
-    word_path: str = "",
-    stats: Optional[Any] = None,
-) -> None:
-    """اطلاع‌رسانی آماده بودن گزارش مدیریتی."""
-    from typing import Optional
-
-    session_label = "صبح ☀️" if session == "morning" else "عصر 🌙"
-
-    lines = [
-        f"📋 <b>گزارش {session_label} آماده شد</b>",
-        f"🕐 {now_shamsi_full()}",
-    ]
-
-    if pdf_path:
-        lines.append(f"📄 PDF: ✅")
-    if word_path:
-        lines.append(f"📝 Word: ✅")
-
-    if stats:
-        lines.append(
-            f"📰 {getattr(stats, 'total_news', 0)} خبر | "
-            f"🔴 {getattr(stats, 'high_priority_count', 0)} اولویت بالا"
+    def send_run_report(self, stats: RunStats):
+        """ارسال گزارش فنی پایان اجرای خط‌لوله."""
+        status_emoji = "✅" if stats.status == "SUCCESS" else "⚠️"
+        message = (
+            f"{status_emoji} <b>گزارش فنی سیستم</b>\n\n"
+            f"وضعیت: {stats.status}\n"
+            f"اخبار جدید: {stats.articles_new}\n"
+            f"تحلیل AI: {stats.articles_analyzed}\n"
+            f"مدت زمان: {stats.duration_seconds} ثانیه\n"
+            f"منابع موفق: {stats.feeds_successful}/{stats.feeds_attempted}\n"
+            f"نکته: {stats.note}\n\n"
+            f"🤖 v{REPORT_VERSION}"
         )
+        self.send_admin_message(message)
 
-    send_admin_message("\n".join(lines))
-
-
-def notify_error(error_msg: str, source: str = "") -> None:
-    """اطلاع‌رسانی خطای بحرانی."""
-    msg = (
-        f"🚨 <b>خطای بحرانی</b>\n"
-        f"🕐 {now_shamsi_full()}\n"
-    )
-    if source:
-        msg += f"📍 منبع: {source}\n"
-    msg += f"❗ {str(error_msg)[:300]}"
-
-    send_admin_message(msg)
-
-
-def send_system_status() -> None:
-    """وضعیت کامل سیستم را به ادمین‌ها می‌فرستد."""
-    try:
-        from src.storage import Storage
-        from src.usage import UsageTracker
-        from src.source_health import SourceHealthTracker
-
-        storage = Storage()
-        usage   = UsageTracker()
-        health  = SourceHealthTracker()
-
-        storage_summary = storage.get_stats_summary()
-        usage_summary   = usage.get_summary()
-        health_summary  = health.get_summary()
-
-        msg = (
-            f"📊 <b>وضعیت سیستم ECO Intelligence v{VERSION}</b>\n"
-            f"🕐 {now_shamsi_full()}\n\n"
-
-            f"<b>📰 اخبار:</b>\n"
-            f"  • کل: {storage_summary.get('total_news', 0)}\n"
-            f"  • آخرین اجرا: {storage_summary.get('last_run_at', 'نامشخص')}\n"
-            f"  • وضعیت آخرین اجرا: "
-            f"{storage_summary.get('last_run_status', 'نامشخص')}\n\n"
-
-            f"<b>🤖 AI:</b>\n"
-            f"  • مصرف روزانه: "
-            f"{usage_summary.get('daily_tokens', 0):,} token\n"
-            f"  • باقی‌مانده: "
-            f"{usage_summary.get('daily_remaining', 0):,} token\n"
-            f"  • سهمیه: "
-            f"{'✅' if usage_summary.get('has_budget') else '❌'}\n\n"
-
-            f"<b>📡 منابع:</b>\n"
-            f"  • سالم: {health_summary.get('healthy', 0)}"
-            f"/{health_summary.get('total_sources', 0)}\n"
-            f"  • نرخ شکست: "
-            f"{health_summary.get('failure_rate', 0)*100:.0f}%\n"
+    def send_critical_alert(self, alert_type: str, details: str):
+        """ارسال هشدار فوری (مانند قطع شدن منبع مهم یا خطای API)."""
+        message = (
+            f"🚨 <b>هشدار سیستمی بحرانی</b>\n\n"
+            f"نوع: {alert_type}\n"
+            f"جزئیات: {details}\n"
+            f"زمان: {logging.Formatter('%Y-%m-%d %H:%M:%S')}"
         )
+        self.send_admin_message(message)
 
-        send_admin_message(msg)
+    def send_document_to_admins(self, file_path: str, caption: str):
+        """ارسال فایل (گزارش PDF یا لاگ) به ادمین‌ها."""
+        path = Path(file_path)
+        if not path.exists():
+            return
 
-    except Exception as exc:
-        log.error("send_system_status خطا: %s", exc)
-        send_admin_message(f"❌ خطا در دریافت وضعیت: {exc}")
+        for admin_id in self.admin_ids:
+            try:
+                with open(path, "rb") as f:
+                    files = {"document": f}
+                    payload = {
+                        "chat_id": admin_id,
+                        "caption": caption,
+                        "parse_mode": "HTML"
+                    }
+                    self._send_request("sendDocument", payload, files)
+            except Exception as e:
+                logger.error(f"Failed to send document to admin {admin_id}: {e}")
+
+    def notify_token_low(self, remaining: int):
+        """هشدار در صورت نزدیک شدن به اتمام بودجه توکن."""
+        message = f"⚠️ <b>هشدار بودجه AI</b>\nباقیمانده توکن‌های امروز: {remaining}"
+        self.send_admin_message(message)
