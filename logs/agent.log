@@ -2657,3 +2657,13 @@ Traceback (most recent call last):
   File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/analyzer.py", line 11, in <module>
     from src.config import (
 ImportError: cannot import name 'PIPELINE_PRIORITY_HIGH_SCORE' from 'src.config' (/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/config.py)
+2026-12-10 15:36:01 | CRITICAL | eco.pipeline         | خطای بحرانی در pipeline: cannot import name 'SEND_MAX_PER_RUN' from 'src.config' (/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/config.py)
+Traceback (most recent call last):
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/main.py", line 237, in <module>
+    result = _run_pipeline()
+             ^^^^^^^^^^^^^^^
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/main.py", line 35, in _run_pipeline
+    from src.sender       import send_to_telegram
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/sender.py", line 12, in <module>
+    from src.config import (
+ImportError: cannot import name 'SEND_MAX_PER_RUN' from 'src.config' (/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/config.py)
