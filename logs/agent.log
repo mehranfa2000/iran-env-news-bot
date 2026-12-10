@@ -2627,3 +2627,13 @@ Traceback (most recent call last):
   File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/collector.py", line 15, in <module>
     from src.config import (
 ImportError: cannot import name 'FeedConfig' from 'src.config' (/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/config.py)
+2026-12-10 15:22:58 | CRITICAL | eco.pipeline         | خطای بحرانی در pipeline: cannot import name 'FILTER_MIN_SCORE' from 'src.config' (/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/config.py)
+Traceback (most recent call last):
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/main.py", line 237, in <module>
+    result = _run_pipeline()
+             ^^^^^^^^^^^^^^^
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/main.py", line 33, in _run_pipeline
+    from src.filter       import filter_items
+  File "/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/filter.py", line 9, in <module>
+    from src.config import (
+ImportError: cannot import name 'FILTER_MIN_SCORE' from 'src.config' (/home/runner/work/iran-env-news-bot/iran-env-news-bot/src/config.py)
