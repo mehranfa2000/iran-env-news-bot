@@ -1,17 +1,36 @@
-[
-  {
-    "started_at": "2026-12-10T14:23:24.813470+00:00",
-    "finished_at": "2026-12-10T14:24:01.088009+00:00",
-    "duration_seconds": 36.27,
-    "status": "success",
-    "note": "no_new_items",
-    "feeds_attempted": 20,
-    "feeds_successful": 19,
-    "articles_fetched": 527,
-    "articles_filtered": 377,
-    "articles_new": 351,
-    "articles_dupes": 26,
-    "articles_analyzed": 0,
-    "articles_sent": 0
-  }
-]
+{
+  "schema_version": "5.1",
+  "updated_at": "2026-12-10T20:31:05.993272+00:00",
+  "runs": [
+    {
+      "started_at": "2026-12-10T14:23:24.813470+00:00",
+      "finished_at": "2026-12-10T14:24:01.088009+00:00",
+      "duration_seconds": 36.27,
+      "status": "success",
+      "note": "no_new_items",
+      "feeds_attempted": 20,
+      "feeds_successful": 19,
+      "articles_fetched": 527,
+      "articles_filtered": 377,
+      "articles_new": 351,
+      "articles_dupes": 26,
+      "articles_analyzed": 0,
+      "articles_sent": 0
+    },
+    {
+      "started_at": "2026-12-10T20:30:54.766442+00:00",
+      "finished_at": "2026-12-10T20:31:05.993154+00:00",
+      "duration_seconds": 11.23,
+      "status": "failed",
+      "note": "'total'",
+      "feeds_attempted": 7,
+      "feeds_successful": 6,
+      "articles_fetched": 0,
+      "articles_filtered": 0,
+      "articles_new": 0,
+      "articles_dupes": 0,
+      "articles_analyzed": 0,
+      "articles_sent": 0
+    }
+  ]
+}
