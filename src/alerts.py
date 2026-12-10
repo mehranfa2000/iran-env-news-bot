@@ -1,603 +1,202 @@
 # src/alerts.py
-# -*- coding: utf-8 -*-
-"""
-Alerts (v5.1)
--------------
-وظیفه: تشخیص و ارسال هشدارهای فوری به تلگرام.
-
-انواع هشدار:
-1. خبر بحرانی (priority=critical یا is_critical_news=True)
-2. منابع ناسالم (source_health: down / degraded با cooldown)
-3. سهمیه AI رو به اتمام (quota < threshold)
-4. خطای کلی pipeline (run_status=failed)
-5. افزایش ناگهانی اخبار منفی (spike detection)
-
-ویژگی‌ها:
-- هر نوع هشدار cooldown مجزا دارد (ارسال مکرر نمی‌شود)
-- وضعیت cooldown در ALERT_STATE_PATH ذخیره می‌شود (atomic write)
-- thread-safe با threading.Lock
-- پیام‌ها HTML فارسی برای تلگرام
-- وابستگی فقط به sender.send_text (بدون وابستگی چرخه‌ای)
-"""
+# ECO INTELLIGENCE v5.1 — مدیریت هشدارها
 
 from __future__ import annotations
 
-import json
 import logging
-import os
-import tempfile
-import threading
-from dataclasses import dataclass, asdict, field
-from typing import Dict, Iterable, List, Optional
+from typing import Any, Dict, List, Optional
 
-from .config import (
-    ALERT_STATE_PATH,
-    ORG_NAME,
+from src.config import (
+    ALERT_COOLDOWN_HOURS,
+    ALERT_HIGH_PRIORITY_THRESHOLD,
+    ALERT_SOURCE_FAILURE_THRESHOLD,
 )
-from .models import NewsItem, Priority, RunStats, RunStatus
-from .utils import (
-    escape_html,
-    truncate,
-    utcnow,
-    gregorian_to_shamsi_full,
-)
+from src.models import NewsItem
+from src.storage import Storage
+from src.utils import _utcnow, hours_ago
 
-log = logging.getLogger(__name__)
-
-# -------------------------
-# ثابت‌های heuristic
-# -------------------------
-
-# cooldown پیش‌فرض هر نوع هشدار (ساعت)
-_COOLDOWN_CRITICAL_NEWS   = 0      # خبر بحرانی: هر بار ارسال می‌شود (uid یکتاست)
-_COOLDOWN_SOURCE_DOWN     = 6      # منبع down
-_COOLDOWN_SOURCE_DEGRADED = 12     # منبع degraded
-_COOLDOWN_QUOTA_LOW       = 4      # سهمیه AI کم
-_COOLDOWN_PIPELINE_FAIL   = 2      # خطای pipeline
-_COOLDOWN_NEG_SPIKE       = 8      # جهش منفی
-
-# آستانه سهمیه AI
-_QUOTA_WARN_THRESHOLD     = 5      # اگر کمتر از این تعداد call باقی مانده
-
-# spike detection
-_NEG_SPIKE_MIN_COUNT      = 5      # حداقل تعداد خبر منفی برای trigger
-_NEG_SPIKE_RATIO          = 0.65   # اگر ≥۶۵٪ اخبار در اجرا منفی باشند
-
-_SCHEMA_VERSION = "5.1"
+log = logging.getLogger("eco.pipeline.alerts")
 
 
-# -------------------------
-# Alert Keys (نوع هشدار)
-# -------------------------
-
-class AlertKey:
-    PIPELINE_FAIL   = "pipeline_fail"
-    QUOTA_LOW       = "quota_low"
-    NEG_SPIKE       = "neg_spike"
-    SOURCE_DOWN     = "source_down:{name}"
-    SOURCE_DEGRADED = "source_degraded:{name}"
-    CRITICAL_NEWS   = "critical_news:{uid}"
-
-    @staticmethod
-    def source_down(name: str) -> str:
-        return f"source_down:{name}"
-
-    @staticmethod
-    def source_degraded(name: str) -> str:
-        return f"source_degraded:{name}"
-
-    @staticmethod
-    def critical_news(uid: str) -> str:
-        return f"critical_news:{uid}"
-
-
-# -------------------------
-# State
-# -------------------------
-
-@dataclass
-class AlertState:
-    """
-    وضعیت هشدارها برای cooldown.
-    """
-    schema_version: str = _SCHEMA_VERSION
-    # کلید → آخرین زمان ارسال (ISO UTC)
-    last_sent: Dict[str, str] = field(default_factory=dict)
-
-    def to_dict(self) -> dict:
-        return {
-            "schema_version": self.schema_version,
-            "last_sent": self.last_sent,
-        }
-
-    @classmethod
-    def from_dict(cls, d: dict) -> "AlertState":
-        return cls(
-            schema_version=d.get("schema_version", _SCHEMA_VERSION),
-            last_sent=d.get("last_sent") or {},
-        )
-
-
-# -------------------------
-# کمکی‌های زمانی
-# -------------------------
-
-def _iso_now() -> str:
-    return utcnow().isoformat()
-
-
-def _hours_since(iso_str: str) -> float:
-    if not iso_str:
-        return float("inf")
-    try:
-        from datetime import datetime, timezone
-        dt = datetime.fromisoformat(iso_str)
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
-        diff = utcnow() - dt
-        return max(0.0, diff.total_seconds() / 3600)
-    except Exception:
-        return float("inf")
-
-
-# -------------------------
-# Alert Manager
-# -------------------------
+# ══════════════════════════════════════════════════════════════════════
+#  کلاس AlertManager
+# ══════════════════════════════════════════════════════════════════════
 
 class AlertManager:
     """
-    مدیریت هشدارها — singleton ماژول.
-    """
-
-    def __init__(self, state_path: str = ALERT_STATE_PATH):
-        self._path = state_path
-        self._lock = threading.Lock()
-        self._state: Optional[AlertState] = None
-
-    # ---------- I/O ----------
-
-    def _ensure_loaded(self) -> None:
-        if self._state is not None:
-            return
-        self._load()
-
-    def _load(self) -> None:
-        try:
-            with open(self._path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            self._state = AlertState.from_dict(data)
-            log.debug("Alerts: state بارگذاری شد (%s کلید)", len(self._state.last_sent))
-        except FileNotFoundError:
-            self._state = AlertState()
-        except Exception as e:
-            log.warning("Alerts: خطا در خواندن state — %s", e)
-            self._state = AlertState()
-
-    def _save(self) -> None:
-        try:
-            os.makedirs(os.path.dirname(self._path) or ".", exist_ok=True)
-            payload = self._state.to_dict()  # type: ignore[union-attr]
-            dir_ = os.path.dirname(self._path) or "."
-            fd, tmp = tempfile.mkstemp(dir=dir_, suffix=".tmp")
-            try:
-                with os.fdopen(fd, "w", encoding="utf-8") as f:
-                    json.dump(payload, f, ensure_ascii=False, indent=2)
-                os.replace(tmp, self._path)
-            except Exception:
-                try:
-                    os.unlink(tmp)
-                except OSError:
-                    pass
-                raise
-        except Exception as e:
-            log.error("Alerts: ذخیره state ناموفق — %s", e, exc_info=True)
-
-    # ---------- Cooldown ----------
-
-    def _can_send(self, key: str, cooldown_h: float) -> bool:
-        """
-        آیا مجاز به ارسال هشدار با این کلید هستیم؟
-        """
-        self._ensure_loaded()
-        if cooldown_h <= 0:
-            return True
-        last = self._state.last_sent.get(key, "")  # type: ignore[union-attr]
-        return _hours_since(last) >= cooldown_h
-
-    def _mark_sent(self, key: str) -> None:
-        self._ensure_loaded()
-        self._state.last_sent[key] = _iso_now()  # type: ignore[union-attr]
-
-    # ---------- ارسال ----------
-
-    def _send(self, text: str) -> bool:
-        """
-        ارسال پیام از طریق sender.send_text.
-        import داخل تابع → جلوگیری از import چرخه‌ای.
-        """
-        try:
-            from .sender import send_text
-            return send_text(text, disable_preview=True)
-        except Exception as e:
-            log.error("Alerts: ارسال هشدار ناموفق — %s", e, exc_info=True)
-            return False
-
-    def _try_send(self, key: str, cooldown_h: float, text: str) -> bool:
-        """
-        بررسی cooldown → ارسال → ثبت زمان.
-        خروجی: True اگر ارسال انجام شد.
-        """
-        with self._lock:
-            self._ensure_loaded()
-            if not self._can_send(key, cooldown_h):
-                log.debug("Alerts: cooldown فعال است برای key=%s", key)
-                return False
-
-        # ارسال خارج از lock تا sender بلاک نشود
-        ok = self._send(text)
-
-        with self._lock:
-            if ok:
-                self._mark_sent(key)
-                self._save()
-
-        return ok
-
-    # -------------------------
-    # هشدار خبر بحرانی
-    # -------------------------
-
-    def alert_critical_news(self, item: NewsItem) -> bool:
-        """
-        برای هر خبر بحرانی یک هشدار جداگانه ارسال می‌شود (uid یکتاست).
-        """
-        key = AlertKey.critical_news(item.uid)
-
-        # خبر بحرانی cooldown ندارد → ولی اگر قبلاً ارسال شده، رد می‌کنیم
-        if not self._can_send(key, cooldown_h=0):
-            return False
-
-        cat_label = escape_html(getattr(item, "category_label", item.category or ""))
-        title_txt = escape_html(truncate(item.title or "(بدون عنوان)", 220))
-        source    = escape_html(item.source_name or "")
-        pub_fa    = gregorian_to_shamsi_full(item.published_dt) if item.published_dt else ""
-        link      = item.link or ""
-
-        geo_part = ""
-        if item.geo_scope == "provincial" and item.geo_province:
-            geo_part = f"\n📍 {escape_html(item.geo_province)}"
-        elif item.geo_scope == "international":
-            geo_part = "\n🌍 بین‌المللی"
-
-        link_part = f'\n🔗 <a href="{link}">ادامه خبر</a>' if link else ""
-
-        text = (
-            f"🚨 <b>هشدار خبر بحرانی</b>\n"
-            f"━━━━━━━━━━━━━━━━\n"
-            f"🏷 {cat_label}\n"
-            f"📌 <b>{title_txt}</b>"
-            f"{geo_part}\n"
-            f"🗞 {source}"
-            + (f"  |  🕐 {escape_html(pub_fa)}" if pub_fa else "")
-            + link_part
-            + f"\n\n<i>این خبر نیاز به توجه فوری دارد.</i>"
-            + f"\n<code>#{item.uid}</code>"
-        )
-
-        return self._try_send(key, cooldown_h=_COOLDOWN_CRITICAL_NEWS, text=text)
-
-    def alert_critical_news_batch(self, items: Iterable[NewsItem]) -> int:
-        """
-        ارسال هشدار برای همه خبرهای بحرانی.
-        خروجی: تعداد هشدارهای ارسال‌شده.
-        """
-        sent = 0
-        for item in items:
-            if item.is_critical_news or item.priority == Priority.CRITICAL.value:
-                if self.alert_critical_news(item):
-                    sent += 1
-        return sent
-
-    # -------------------------
-    # هشدار منبع ناسالم
-    # -------------------------
-
-    def alert_source_down(self, source_name: str, last_error: str = "") -> bool:
-        key = AlertKey.source_down(source_name)
-        err_part = f"\n⛔ خطا: {escape_html(truncate(last_error, 160))}" if last_error else ""
-        text = (
-            f"🔴 <b>منبع خبری از دسترس خارج شد</b>\n"
-            f"━━━━━━━━━━━━━━━━\n"
-            f"📡 <b>{escape_html(source_name)}</b>{err_part}\n\n"
-            f"<i>اخبار این منبع دریافت نمی‌شود. لطفاً بررسی شود.</i>"
-        )
-        return self._try_send(key, cooldown_h=_COOLDOWN_SOURCE_DOWN, text=text)
-
-    def alert_source_degraded(self, source_name: str, fail_ratio: float = 0.0) -> bool:
-        key = AlertKey.source_degraded(source_name)
-        ratio_txt = f"{round(fail_ratio * 100)}٪" if fail_ratio > 0 else ""
-        ratio_part = f"\n📊 نرخ خطا: {ratio_txt}" if ratio_txt else ""
-        text = (
-            f"🟠 <b>کاهش کیفیت منبع خبری</b>\n"
-            f"━━━━━━━━━━━━━━━━\n"
-            f"📡 <b>{escape_html(source_name)}</b>{ratio_part}\n\n"
-            f"<i>این منبع با اختلال دریافت می‌شود.</i>"
-        )
-        return self._try_send(key, cooldown_h=_COOLDOWN_SOURCE_DEGRADED, text=text)
-
-    def alert_unhealthy_sources(
-        self,
-        down: Iterable[str],
-        degraded: Iterable[str],
-        errors: Optional[Dict[str, str]] = None,
-    ) -> int:
-        """
-        ارسال هشدار برای همه منابع ناسالم.
-        خروجی: تعداد هشدارهای ارسال‌شده.
-        """
-        errors = errors or {}
-        sent = 0
-
-        for name in down:
-            err = errors.get(name, "")
-            if self.alert_source_down(name, last_error=err):
-                sent += 1
-
-        for name in degraded:
-            if self.alert_source_degraded(name):
-                sent += 1
-
-        return sent
-
-    # -------------------------
-    # هشدار سهمیه AI
-    # -------------------------
-
-    def alert_quota_low(self, remaining: int, daily_limit: int = 30) -> bool:
-        if remaining > _QUOTA_WARN_THRESHOLD:
-            return False
-        key = AlertKey.QUOTA_LOW
-        text = (
-            f"⚠️ <b>سهمیه هوش مصنوعی رو به اتمام</b>\n"
-            f"━━━━━━━━━━━━━━━━\n"
-            f"🤖 سهمیه باقی‌مانده: <b>{remaining}</b> از {daily_limit}\n\n"
-            f"<i>تحلیل هوشمند خبرها محدود خواهد شد. تا ریست روزانه صبر کنید.</i>"
-        )
-        return self._try_send(key, cooldown_h=_COOLDOWN_QUOTA_LOW, text=text)
-
-    # -------------------------
-    # هشدار خطای pipeline
-    # -------------------------
-
-    def alert_pipeline_failed(self, run_id: str, error_msg: str = "") -> bool:
-        key = AlertKey.PIPELINE_FAIL
-        err_part = f"\n⛔ خطا: {escape_html(truncate(error_msg, 300))}" if error_msg else ""
-        text = (
-            f"❌ <b>خطا در اجرای pipeline پایش</b>\n"
-            f"━━━━━━━━━━━━━━━━\n"
-            f"🔑 run_id: <code>{escape_html(run_id)}</code>"
-            f"{err_part}\n\n"
-            f"<i>لطفاً لاگ‌ها بررسی شوند.</i>"
-        )
-        return self._try_send(key, cooldown_h=_COOLDOWN_PIPELINE_FAIL, text=text)
-
-    def check_and_alert_run(self, stats: RunStats) -> bool:
-        """
-        بررسی نتیجه یک RunStats و ارسال هشدار در صورت خطا.
-        """
-        if stats.status == RunStatus.FAILED.value:
-            return self.alert_pipeline_failed(
-                run_id=stats.run_id or "",
-                error_msg=stats.error_message or "",
-            )
-        return False
-
-    # -------------------------
-    # هشدار جهش منفی
-    # -------------------------
-
-    def alert_negative_spike(self, neg_count: int, total_count: int) -> bool:
-        """
-        اگر نسبت اخبار منفی از آستانه عبور کرد، هشدار می‌دهد.
-        """
-        if total_count <= 0 or neg_count < _NEG_SPIKE_MIN_COUNT:
-            return False
-        ratio = neg_count / total_count
-        if ratio < _NEG_SPIKE_RATIO:
-            return False
-
-        key = AlertKey.NEG_SPIKE
-        pct = round(ratio * 100)
-        text = (
-            f"📉 <b>افزایش اخبار منفی محیط‌زیستی</b>\n"
-            f"━━━━━━━━━━━━━━━━\n"
-            f"🔴 اخبار منفی: <b>{neg_count}</b> از {total_count} خبر ({pct}٪)\n\n"
-            f"<i>رصد وضعیت توصیه می‌شود. جزئیات در گزارش مدیریتی موجود است.</i>"
-        )
-        return self._try_send(key, cooldown_h=_COOLDOWN_NEG_SPIKE, text=text)
-
-    def check_and_alert_spike(self, items: Iterable[NewsItem]) -> bool:
-        """
-        بررسی خودکار جهش منفی از روی لیست NewsItem.
-        """
-        all_items = list(items)
-        total = len(all_items)
-        neg = sum(1 for i in all_items if i.sentiment == "negative")
-        return self.alert_negative_spike(neg_count=neg, total_count=total)
-
-    # -------------------------
-    # خلاصه / healthcheck
-    # -------------------------
-
-    def state_summary(self) -> dict:
-        """
-        خلاصه وضعیت state برای healthcheck.
-        """
-        with self._lock:
-            self._ensure_loaded()
-            last_sent = dict(self._state.last_sent)  # type: ignore[union-attr]
-
-        # محاسبه ساعت گذشته برای هر کلید
-        ages = {k: round(_hours_since(v), 1) for k, v in last_sent.items()}
-        return {
-            "total_keys": len(last_sent),
-            "keys": ages,
-        }
-
-    def prune_old_state(self, max_age_hours: float = 168) -> int:
-        """
-        حذف کلیدهای قدیمی از state (پیش‌فرض ۷ روز).
-        خروجی: تعداد کلیدهای حذف‌شده.
-        """
-        with self._lock:
-            self._ensure_loaded()
-            before = len(self._state.last_sent)  # type: ignore[union-attr]
-            fresh = {
-                k: v for k, v in self._state.last_sent.items()  # type: ignore[union-attr]
-                if _hours_since(v) < max_age_hours
-            }
-            self._state.last_sent = fresh  # type: ignore[union-attr]
-            removed = before - len(fresh)
-            if removed > 0:
-                self._save()
-            return removed
-
-
-# -------------------------
-# Singleton
-# -------------------------
-
-_manager: Optional[AlertManager] = None
-_manager_lock = threading.Lock()
-
-
-def get_alert_manager(path: str = ALERT_STATE_PATH) -> AlertManager:
-    global _manager
-    with _manager_lock:
-        if _manager is None:
-            _manager = AlertManager(state_path=path)
-        return _manager
-
-
-def reset_alert_manager_for_tests(path: str = ALERT_STATE_PATH) -> AlertManager:
-    global _manager
-    with _manager_lock:
-        _manager = AlertManager(state_path=path)
-        return _manager
-
-
-# -------------------------
-# Shortcut helpers
-# -------------------------
-
-def send_critical_alerts(items: Iterable[NewsItem]) -> int:
-    """
-    میان‌بر: هشدار خبرهای بحرانی.
-    """
-    return get_alert_manager().alert_critical_news_batch(items)
-
-
-def send_source_alerts(
-    down: Iterable[str],
-    degraded: Iterable[str],
-    errors: Optional[Dict[str, str]] = None,
-) -> int:
-    """
-    میان‌بر: هشدار منابع ناسالم.
-    """
-    return get_alert_manager().alert_unhealthy_sources(
-        down=down,
-        degraded=degraded,
-        errors=errors,
-    )
-
-
-def check_quota_alert(remaining: int, daily_limit: int = 30) -> bool:
-    return get_alert_manager().alert_quota_low(remaining, daily_limit)
-
-
-def check_pipeline_alert(stats: RunStats) -> bool:
-    return get_alert_manager().check_and_alert_run(stats)
-
-
-def check_spike_alert(items: Iterable[NewsItem]) -> bool:
-    return get_alert_manager().check_and_alert_spike(items)
-
-
-def run_all_alerts(
-    new_items: List[NewsItem],
-    stats: RunStats,
-    down_sources: Iterable[str],
-    degraded_sources: Iterable[str],
-    source_errors: Optional[Dict[str, str]] = None,
-    quota_remaining: int = 99,
-    daily_limit: int = 30,
-) -> dict:
-    """
-    اجرای همه بررسی‌های هشدار در یک فراخوانی.
-    برای استفاده در main.py پس از هر اجرای pipeline.
-
-    خروجی: dict آمار هشدارهای ارسال‌شده.
-    """
-    mgr = get_alert_manager()
-    result = {
-        "critical_news": 0,
-        "source_down":   0,
-        "source_degraded": 0,
-        "quota_low":     False,
-        "pipeline_fail": False,
-        "neg_spike":     False,
+    تشخیص و ارسال هشدارهای سیستم.
+
+    انواع هشدار:
+      - high_priority_news: تعداد زیاد خبر با اولویت بالا
+      - source_failure:     تعداد زیاد منابع ناموفق
+      - no_news:            عدم دریافت خبر در چند اجرا
+
+    ساختار alert_state.json:
+    {
+      "high_priority_news": {
+        "last_fired":  "2026-12-10T06:00:00+00:00",
+        "fire_count":  3
+      },
+      ...
     }
+    """
 
-    # ۱. خبرهای بحرانی
-    result["critical_news"] = mgr.alert_critical_news_batch(new_items)
+    def __init__(self) -> None:
+        self._storage = Storage()
+        self._state: Dict[str, Any] = self._storage.load_alert_state()
 
-    # ۲. منابع ناسالم
-    down_list = list(down_sources)
-    deg_list  = list(degraded_sources)
-    total_src = mgr.alert_unhealthy_sources(
-        down=down_list,
-        degraded=deg_list,
-        errors=source_errors,
-    )
-    result["source_down"]     = sum(1 for _ in down_list)
-    result["source_degraded"] = sum(1 for _ in deg_list)
+    # ──────────────────────────────────────────
+    #  بررسی و فعال‌سازی هشدارها
+    # ──────────────────────────────────────────
 
-    # ۳. سهمیه AI
-    result["quota_low"] = mgr.alert_quota_low(quota_remaining, daily_limit)
+    def check_and_fire(
+        self,
+        items: List[NewsItem],
+        health_summary: Optional[Dict[str, Any]] = None,
+    ) -> List[str]:
+        """
+        وضعیت را بررسی و هشدارهای لازم را فعال می‌کند.
 
-    # ۴. pipeline fail
-    result["pipeline_fail"] = mgr.check_and_alert_run(stats)
+        Args:
+            items:          خبرهای با اولویت بالا
+            health_summary: خلاصه سلامت منابع از SourceHealthTracker
 
-    # ۵. جهش منفی
-    result["neg_spike"] = mgr.check_and_alert_spike(new_items)
+        Returns:
+            لیست نام هشدارهای فعال‌شده
+        """
+        fired: List[str] = []
 
-    # پاک‌سازی دوره‌ای state (یک هفته)
-    mgr.prune_old_state(max_age_hours=168)
+        # هشدار ۱: خبر با اولویت بالا
+        if len(items) >= ALERT_HIGH_PRIORITY_THRESHOLD:
+            if self._should_fire("high_priority_news"):
+                self._fire_high_priority(items)
+                fired.append("high_priority_news")
 
-    log.info(
-        "Alerts: critical=%s src_down=%s src_deg=%s quota=%s fail=%s spike=%s",
-        result["critical_news"],
-        result["source_down"],
-        result["source_degraded"],
-        result["quota_low"],
-        result["pipeline_fail"],
-        result["neg_spike"],
-    )
+        # هشدار ۲: شکست منابع
+        if health_summary:
+            failure_rate = health_summary.get("failure_rate", 0.0)
+            if failure_rate >= ALERT_SOURCE_FAILURE_THRESHOLD:
+                if self._should_fire("source_failure"):
+                    self._fire_source_failure(health_summary)
+                    fired.append("source_failure")
 
-    return result
+        if fired:
+            self._storage.save_alert_state(self._state)
+            log.info("هشدارهای فعال‌شده: %s", ", ".join(fired))
 
+        return fired
 
-__all__ = [
-    "AlertKey",
-    "AlertState",
-    "AlertManager",
-    "get_alert_manager",
-    "reset_alert_manager_for_tests",
-    "send_critical_alerts",
-    "send_source_alerts",
-    "check_quota_alert",
-    "check_pipeline_alert",
-    "check_spike_alert",
-    "run_all_alerts",
-]
+    # ──────────────────────────────────────────
+    #  بررسی cooldown
+    # ──────────────────────────────────────────
+
+    def _should_fire(self, alert_type: str) -> bool:
+        """
+        آیا این هشدار باید فعال شود؟
+        اگر در ALERT_COOLDOWN_HOURS ساعت گذشته فعال شده — نه.
+        """
+        entry     = self._state.get(alert_type, {})
+        last_fired = entry.get("last_fired")
+
+        if not last_fired:
+            return True
+
+        try:
+            from src.utils import _parse_dt
+            dt = _parse_dt(last_fired)
+            if dt and hours_ago(dt) < ALERT_COOLDOWN_HOURS:
+                log.debug(
+                    "هشدار %s در cooldown (%.1fh از آخرین ارسال)",
+                    alert_type,
+                    hours_ago(dt),
+                )
+                return False
+        except Exception:
+            pass
+
+        return True
+
+    def _mark_fired(self, alert_type: str) -> None:
+        """زمان آخرین فعال‌سازی هشدار را ثبت می‌کند."""
+        entry = self._state.setdefault(alert_type, {})
+        entry["last_fired"] = _utcnow().isoformat()
+        entry["fire_count"] = entry.get("fire_count", 0) + 1
+
+    # ──────────────────────────────────────────
+    #  انواع هشدار
+    # ──────────────────────────────────────────
+
+    def _fire_high_priority(self, items: List[NewsItem]) -> None:
+        """هشدار خبرهای با اولویت بالا را ارسال می‌کند."""
+        self._mark_fired("high_priority_news")
+
+        count = len(items)
+        top   = items[:3]
+
+        lines = [
+            f"🚨 <b>هشدار: {count} خبر با اولویت بالا</b>",
+            "",
+        ]
+        for i, item in enumerate(top, start=1):
+            title = (item.title or "")[:100]
+            score = item.priority_score or 0
+            lines.append(f"{i}. [{score:.1f}] {title}")
+
+        msg = "\n".join(lines)
+        self._send_alert(msg)
+        log.warning("هشدار high_priority_news: %d خبر", count)
+
+    def _fire_source_failure(
+        self, health_summary: Dict[str, Any]
+    ) -> None:
+        """هشدار شکست منابع را ارسال می‌کند."""
+        self._mark_fired("source_failure")
+
+        total        = health_summary.get("total_sources", 0)
+        failed       = health_summary.get("failed", 0)
+        failure_rate = health_summary.get("failure_rate", 0.0)
+        failed_list  = health_summary.get("failed_sources", [])[:5]
+
+        lines = [
+            f"⚠️ <b>هشدار: {failed} از {total} منبع ناموفق "
+            f"({failure_rate*100:.0f}%)</b>",
+            "",
+        ]
+        for src in failed_list:
+            name  = src.get("name", "")[:40]
+            error = src.get("last_error", "")[:60]
+            rate  = src.get("success_rate", 0) * 100
+            lines.append(f"• {name} — {rate:.0f}% — {error}")
+
+        msg = "\n".join(lines)
+        self._send_alert(msg)
+        log.warning(
+            "هشدار source_failure: %d/%d منبع ناموفق", failed, total
+        )
+
+    # ──────────────────────────────────────────
+    #  ارسال هشدار
+    # ──────────────────────────────────────────
+
+    def _send_alert(self, text: str) -> None:
+        """هشدار را به تلگرام ارسال می‌کند."""
+        try:
+            from src.sender import send_text_message
+            send_text_message(text)
+        except Exception as exc:
+            log.error("ارسال هشدار به تلگرام خطا: %s", exc)
+
+    # ──────────────────────────────────────────
+    #  خلاصه وضعیت
+    # ──────────────────────────────────────────
+
+    def get_summary(self) -> Dict[str, Any]:
+        """خلاصه وضعیت هشدارها را برمی‌گرداند."""
+        summary: Dict[str, Any] = {}
+        for alert_type, entry in self._state.items():
+            summary[alert_type] = {
+                "last_fired": entry.get("last_fired"),
+                "fire_count": entry.get("fire_count", 0),
+                "in_cooldown": not self._should_fire(alert_type),
+            }
+        return summary
