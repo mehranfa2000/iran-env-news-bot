@@ -1,333 +1,454 @@
-"""
-Smart Media Monitoring System v5.1.0
-File: src/config.py
-Description: Central configuration — single source of truth.
-"""
+# src/config.py
+# ECO INTELLIGENCE v5.1 — سازمان حفاظت محیط زیست ایران
+# تمام ثابت‌های سیستم از این فایل خوانده می‌شود
 
 from __future__ import annotations
 
 import os
-import sys
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import List, Optional
-from zoneinfo import ZoneInfo
 
-# ══════════════════════════════════════════════════════════════
-# نسخه
-# ══════════════════════════════════════════════════════════════
+
+# ─────────────────────────────────────────────
+#  نسخه
+# ─────────────────────────────────────────────
 VERSION = "5.1.0"
+APP_NAME = "ECO Intelligence"
 
-# ══════════════════════════════════════════════════════════════
-# مسیرها
-# ══════════════════════════════════════════════════════════════
-ROOT        = Path(__file__).resolve().parent.parent
-DATA_DIR    = ROOT / "data"
-LOG_DIR     = ROOT / "logs"
-ASSETS_DIR  = ROOT / "assets"
+# ─────────────────────────────────────────────
+#  مسیرها
+# ─────────────────────────────────────────────
+BASE_DIR        = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR        = os.path.join(BASE_DIR, "data")
+LOGS_DIR        = os.path.join(BASE_DIR, "logs")
+ASSETS_DIR      = os.path.join(BASE_DIR, "assets")
+REPORTS_DIR     = os.path.join(DATA_DIR, "reports")
+MORNING_DIR     = os.path.join(REPORTS_DIR, "morning")
+EVENING_DIR     = os.path.join(REPORTS_DIR, "evening")
 
-NEWS_FILE           = DATA_DIR / "news.json"
-STATS_PATH          = DATA_DIR / "run_stats.json"
-ANALYSIS_FILE       = DATA_DIR / "analysis.json"
-SEEN_UIDS_PATH      = DATA_DIR / "seen_uids.json"
-USAGE_PATH          = DATA_DIR / "usage.json"
-ALERT_STATE_PATH    = DATA_DIR / "alert_state.json"
-SOURCE_HEALTH_PATH  = DATA_DIR / "source_health.json"
-TOPIC_CLUSTERS_PATH = DATA_DIR / "topic_clusters.json"
-DB_PATH             = DATA_DIR / "db.sqlite3"
-LOG_FILE            = LOG_DIR  / "agent.log"
-REPORTS_DIR         = DATA_DIR / "reports"
-MORNING_REPORTS_DIR = REPORTS_DIR / "morning"
-EVENING_REPORTS_DIR = REPORTS_DIR / "evening"
-ARCHIVE_INDEX_PATH  = REPORTS_DIR / "archive_index.json"
-ORG_LOGO_PATH       = ASSETS_DIR / "logo.png"
-RUN_STATS_PATH      = STATS_PATH
+NEWS_FILE           = os.path.join(DATA_DIR, "news.json")
+RUN_STATS_FILE      = os.path.join(DATA_DIR, "run_stats.json")
+SEEN_UIDS_FILE      = os.path.join(DATA_DIR, "seen_uids.json")
+USAGE_FILE          = os.path.join(DATA_DIR, "usage.json")
+SOURCE_HEALTH_FILE  = os.path.join(DATA_DIR, "source_health.json")
+TOPIC_CLUSTERS_FILE = os.path.join(DATA_DIR, "topic_clusters.json")
+ALERT_STATE_FILE    = os.path.join(DATA_DIR, "alert_state.json")
+ARCHIVE_INDEX_FILE  = os.path.join(REPORTS_DIR, "archive_index.json")
 
-PDF_FONT_REGULAR = ASSETS_DIR / "Vazirmatn-Regular.ttf"
-PDF_FONT_BOLD    = ASSETS_DIR / "Vazirmatn-Bold.ttf"
+AGENT_LOG_FILE   = os.path.join(LOGS_DIR, "agent.log")
+REPORTS_LOG_FILE = os.path.join(LOGS_DIR, "reports.log")
 
-# ══════════════════════════════════════════════════════════════
-# Timezone
-# ══════════════════════════════════════════════════════════════
-TEHRAN_TZ = ZoneInfo("Asia/Tehran")
-UTC_TZ    = ZoneInfo("UTC")
+LOGO_PATH         = os.path.join(ASSETS_DIR, "logo.png")
+FONT_REGULAR_PATH = os.path.join(ASSETS_DIR, "Vazirmatn-Regular.ttf")
+FONT_BOLD_PATH    = os.path.join(ASSETS_DIR, "Vazirmatn-Bold.ttf")
 
-# ══════════════════════════════════════════════════════════════
-# زمان‌بندی گزارش
-# ══════════════════════════════════════════════════════════════
-MORNING_REPORT_HOUR = 6
-EVENING_REPORT_HOUR = 18
+# ─────────────────────────────────────────────
+#  تنظیمات زمانی
+# ─────────────────────────────────────────────
+TIMEZONE            = "Asia/Tehran"
+MORNING_HOUR_TEHRAN = 6
+EVENING_HOUR_TEHRAN = 18
+REPORT_WINDOW_MINUTES = 29   # پنجره تشخیص session
 
-# ══════════════════════════════════════════════════════════════
-# هوش مصنوعی
-# gemini-1.5-flash روی endpoint v1 پشتیبانی می‌شود
-# ══════════════════════════════════════════════════════════════
-AI_MODEL             = "gemini-1.5-flash"
-AI_MAX_PER_DAY       = 30
-AI_REPORT_MAX_TOKENS = 2000
+# ─────────────────────────────────────────────
+#  تنظیمات AI
+# ─────────────────────────────────────────────
+# gemini-2.0-flash روی endpoint v1 پاسخ 404 می‌دهد
+AI_MODEL            = "gemini-1.5-flash"
+AI_TEMPERATURE      = 0.3
+AI_MAX_OUTPUT_TOKENS = 1024
+AI_DAILY_TOKEN_BUDGET = 500_000
+AI_HOURLY_TOKEN_BUDGET = 30_000
 
-GEMINI_PRICE_IN_PER_M  = 0.075   # دلار به ازای هر میلیون توکن ورودی
-GEMINI_PRICE_OUT_PER_M = 0.30    # دلار به ازای هر میلیون توکن خروجی
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 
-# ══════════════════════════════════════════════════════════════
-# ذخیره‌سازی
-# ══════════════════════════════════════════════════════════════
-MAX_STORED_NEWS    = 2000
-MAX_NEWS_AGE_DAYS  = 30
-SEEN_UIDS_HARD_CAP = 20_000
+# ─────────────────────────────────────────────
+#  تنظیمات تلگرام
+# ─────────────────────────────────────────────
+TELEGRAM_BOT_TOKEN   = os.getenv("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_CHANNEL_ID  = os.getenv("TELEGRAM_CHANNEL_ID", "")
+TELEGRAM_TOPIC_ID    = os.getenv("TELEGRAM_TOPIC_ID", "")   # اختیاری — برای supergroup topics
 
-# ══════════════════════════════════════════════════════════════
-# Collector
-# ══════════════════════════════════════════════════════════════
-COLLECTOR_WORKERS = 8
-COLLECTOR_TIMEOUT = 20
+SEND_RATE_LIMIT_DELAY = 2.5    # ثانیه بین هر پیام
+SEND_RATE_LIMIT_MAX   = 5      # حداکثر تعداد retry برای جلوگیری از infinite loop 429
+SEND_MAX_PER_RUN      = 30     # حداکثر خبر ارسالی در هر اجرا
 
-# ══════════════════════════════════════════════════════════════
-# Sender
-# ══════════════════════════════════════════════════════════════
-SEND_RATE_LIMIT_MAX = 5
+# ─────────────────────────────────────────────
+#  تنظیمات جمع‌آوری
+# ─────────────────────────────────────────────
+FEED_TIMEOUT_SECONDS    = 15
+FEED_MAX_ITEMS_PER_RUN  = 50
+DEDUP_WINDOW_HOURS      = 48
+NEWS_RETENTION_DAYS     = 30
 
-# ══════════════════════════════════════════════════════════════
-# User Agent
-# ══════════════════════════════════════════════════════════════
 USER_AGENT = (
-    "Mozilla/5.0 (compatible; EPO-MediaMonitor/5.1; +https://doe.ir)"
+    "ECO-Intelligence/5.1 "
+    "(Iran DOE Media Monitor; +https://github.com/eco-intelligence)"
 )
 
-# ══════════════════════════════════════════════════════════════
-# خروجی
-# ══════════════════════════════════════════════════════════════
-EXPORT_JSON = True
+# ─────────────────────────────────────────────
+#  فیلتر کلیدواژه
+# ─────────────────────────────────────────────
+FILTER_MIN_SCORE        = 2
+FILTER_KEYWORDS_BOOST   = 1.5
 
-# ══════════════════════════════════════════════════════════════
-# سازمان
-# ══════════════════════════════════════════════════════════════
-ORG_NAME         = "سازمان حفاظت محیط زیست"
-ORG_REPORT_TITLE = "گزارش پایش و تحلیل رسانه‌ای"
-
-# ══════════════════════════════════════════════════════════════
-# فیلتر
-# ══════════════════════════════════════════════════════════════
-FILTER_ORG_BOOST = 1.4
-
-# ══════════════════════════════════════════════════════════════
-# کلیدهای API و تلگرام (از محیط)
-# ══════════════════════════════════════════════════════════════
-GEMINI_API_KEY      = os.getenv("GEMINI_API_KEY", "")
-TELEGRAM_BOT_TOKEN  = os.getenv("TELEGRAM_BOT_TOKEN", "")
-TELEGRAM_CHANNEL_ID = os.getenv("TELEGRAM_CHANNEL_ID", "")
-
-_topic_raw = os.getenv("TELEGRAM_TOPIC_ID", "").strip()
-TELEGRAM_TOPIC_ID: Optional[int] = int(_topic_raw) if _topic_raw.isdigit() else None
-
-# ══════════════════════════════════════════════════════════════
-# دسته‌بندی‌ها
-# ══════════════════════════════════════════════════════════════
-@dataclass
-class CategoryConfig:
-    key:      str
-    label_fa: str
-    emoji:    str
-    critical: bool
-    keywords: List[str] = field(default_factory=list)
-
-
-CATEGORY_MAP: dict[str, CategoryConfig] = {
-    "org_performance": CategoryConfig(
-        key="org_performance", label_fa="عملکرد سازمان", emoji="🏛",
-        critical=False,
-        keywords=["سازمان حفاظت", "محیط زیست", "دوی", "رییس سازمان", "معاونت"],
-    ),
-    "disaster": CategoryConfig(
-        key="disaster", label_fa="بلایا و حوادث", emoji="🚨",
-        critical=True,
-        keywords=["سیل", "زلزله", "آتش‌سوزی", "خشکسالی", "طوفان", "فاجعه"],
-    ),
-    "pollution": CategoryConfig(
-        key="pollution", label_fa="آلودگی", emoji="🏭",
-        critical=True,
-        keywords=["آلودگی", "هوا", "آب", "خاک", "فاضلاب", "پسماند", "زباله"],
-    ),
-    "wildlife": CategoryConfig(
-        key="wildlife", label_fa="حیات وحش", emoji="🐆",
-        critical=False,
-        keywords=["یوزپلنگ", "پلنگ", "گرگ", "خرس", "شکار", "حیوان", "گونه"],
-    ),
-    "policy": CategoryConfig(
-        key="policy", label_fa="قوانین و سیاست", emoji="📋",
-        critical=False,
-        keywords=["قانون", "مصوبه", "لایحه", "آیین‌نامه", "بودجه", "طرح"],
-    ),
-    "water": CategoryConfig(
-        key="water", label_fa="منابع آب", emoji="💧",
-        critical=True,
-        keywords=["دریاچه", "رودخانه", "سد", "آب", "تالاب", "خشک شدن"],
-    ),
-    "forest": CategoryConfig(
-        key="forest", label_fa="جنگل و مراتع", emoji="🌲",
-        critical=False,
-        keywords=["جنگل", "درخت", "مرتع", "بیابان‌زایی", "فرسایش"],
-    ),
-    "climate": CategoryConfig(
-        key="climate", label_fa="تغییر اقلیم", emoji="🌡",
-        critical=False,
-        keywords=["تغییر اقلیم", "گرمایش", "گازهای گلخانه‌ای", "کربن", "انرژی"],
-    ),
-    "international": CategoryConfig(
-        key="international", label_fa="بین‌المللی", emoji="🌍",
-        critical=False,
-        keywords=["یونپ", "سازمان ملل", "پیمان", "معاهده", "cop", "کنوانسیون"],
-    ),
-}
-
-DEFAULT_CATEGORY = "policy"
-
-
-# ══════════════════════════════════════════════════════════════
-# کلیدواژه‌ها
-# ══════════════════════════════════════════════════════════════
-@dataclass
-class Keyword:
-    word:          str
-    weight:        float = 1.0
-    critical:      bool  = False
-    related_to_org:bool  = False
-
-
-KEYWORDS: List[Keyword] = [
-    # سازمانی
-    Keyword("سازمان حفاظت محیط زیست", 3.0, False, True),
-    Keyword("محیط زیست",              2.0, False, True),
-    Keyword("دوی",                    2.5, False, True),
-    Keyword("معاونت محیط زیست",       2.5, False, True),
-    # بحران
-    Keyword("سیل",               2.0, True,  False),
-    Keyword("زلزله",             2.0, True,  False),
-    Keyword("آتش‌سوزی",         2.0, True,  False),
-    Keyword("خشکسالی",          1.8, True,  False),
-    Keyword("طوفان",             1.8, True,  False),
-    Keyword("فاجعه زیست‌محیطی", 2.5, True,  False),
-    # آلودگی
-    Keyword("آلودگی هوا",  2.0, True,  False),
-    Keyword("آلودگی آب",   2.0, True,  False),
-    Keyword("آلودگی خاک",  1.8, False, False),
-    Keyword("پسماند",      1.5, False, False),
-    Keyword("فاضلاب",      1.5, False, False),
-    # حیات وحش
-    Keyword("یوزپلنگ",      2.5, True,  False),
-    Keyword("پلنگ ایرانی",  2.0, True,  False),
-    Keyword("گونه در خطر",  2.0, True,  False),
-    Keyword("شکار غیرمجاز", 2.0, True,  False),
-    # آب
-    Keyword("دریاچه ارومیه", 2.5, True,  False),
-    Keyword("تالاب",          1.8, True,  False),
-    Keyword("بحران آب",       2.0, True,  False),
-    Keyword("سد",             1.5, False, False),
-    # جنگل
-    Keyword("جنگل‌های هیرکانی", 2.0, True,  False),
-    Keyword("جنگل‌زدایی",       2.0, True,  False),
-    Keyword("بیابان‌زایی",      1.8, True,  False),
-    # اقلیم
-    Keyword("تغییر اقلیم",     1.8, False, False),
-    Keyword("گرمایش زمین",     1.5, False, False),
-    Keyword("انرژی تجدیدپذیر", 1.5, False, False),
-    # بین‌المللی
-    Keyword("کنوانسیون", 1.5, False, False),
-    Keyword("یونپ",      2.0, False, False),
-    Keyword("cop",       1.5, False, False),
+KEYWORDS_ENVIRONMENT_FA: List[str] = [
+    "محیط زیست", "محیط‌زیست", "آلودگی", "آلودگی هوا", "آلودگی آب",
+    "جنگل", "جنگل‌زدایی", "بیابان‌زایی", "فرسایش خاک", "خاک",
+    "آب", "منابع آبی", "خشکسالی", "سیل", "رودخانه", "دریاچه",
+    "دریای خزر", "خلیج فارس", "دریاچه ارومیه", "تالاب",
+    "حیات وحش", "حیوانات", "گونه‌های در معرض خطر", "یوزپلنگ",
+    "پلنگ", "عقاب", "پرندگان مهاجر",
+    "تغییر اقلیم", "گرمایش زمین", "کربن", "انتشار گازهای گلخانه‌ای",
+    "انرژی تجدیدپذیر", "انرژی خورشیدی", "انرژی بادی",
+    "پسماند", "زباله", "بازیافت", "پلاستیک",
+    "سازمان محیط زیست", "دو", "DOE", "سازمان حفاظت",
+    "پارک ملی", "منطقه حفاظت‌شده", "ذخیره‌گاه زیست‌کره",
+    "کشاورزی پایدار", "آفت‌کش", "سم", "شیمیایی",
+    "معدن", "استخراج", "آلاینده", "ذرات معلق", "PM2.5", "PM10",
+    "اوزون", "اسید", "نیتروژن", "گوگرد",
+    "توسعه پایدار", "اکوسیستم", "تنوع زیستی", "بیوسفر",
 ]
 
-ORG_RELATED_KEYWORDS: List[str] = [kw.word for kw in KEYWORDS if kw.related_to_org]
-CRITICAL_KEYWORDS:    List[str] = [kw.word for kw in KEYWORDS if kw.critical]
-
-# ══════════════════════════════════════════════════════════════
-# Blacklist
-# ══════════════════════════════════════════════════════════════
-BLACKLIST: List[str] = [
-    "تبلیغ", "آگهی", "فروش ویژه", "تخفیف",
-    "بازی", "فوتبال", "ورزش", "سینما", "موسیقی",
+KEYWORDS_ENVIRONMENT_EN: List[str] = [
+    "environment", "environmental", "pollution", "climate", "climate change",
+    "forest", "deforestation", "wildlife", "biodiversity", "ecosystem",
+    "water", "drought", "flood", "wetland", "lake", "river",
+    "air quality", "carbon", "emission", "greenhouse", "renewable energy",
+    "waste", "recycling", "plastic", "soil", "erosion",
+    "protected area", "national park", "species", "endangered",
+    "sustainability", "sustainable", "ozone", "toxic",
 ]
 
-# ══════════════════════════════════════════════════════════════
-# منابع خبری
-# ══════════════════════════════════════════════════════════════
+KEYWORDS_NEGATIVE_FA: List[str] = [
+    "فوتبال", "والیبال", "بسکتبال", "ورزش", "لیگ",
+    "انتخابات", "نامزد", "رأی", "مجلس", "پارلمان",
+    "بورس", "سهام", "ارز", "دلار", "بازار",
+    "سینما", "فیلم", "موسیقی", "کنسرت",
+    "آشپزی", "غذا", "رستوران",
+]
+
+# ─────────────────────────────────────────────
+#  تنظیمات گزارش
+# ─────────────────────────────────────────────
+REPORT_TOP_NEWS_COUNT    = 5
+REPORT_LOOKBACK_HOURS    = 12
+REPORT_ORGANIZATION_NAME = "سازمان حفاظت محیط زیست ایران"
+REPORT_ORGANIZATION_SHORT = "سازمان محیط زیست"
+
+PDF_PAGE_SIZE   = "A4"
+PDF_FONT_SIZE_BODY  = 11
+PDF_FONT_SIZE_TITLE = 16
+PDF_FONT_SIZE_H1    = 14
+PDF_FONT_SIZE_H2    = 12
+
+# ─────────────────────────────────────────────
+#  تنظیمات ذخیره‌سازی
+# ─────────────────────────────────────────────
+MAX_NEWS_ITEMS      = 5000
+MAX_RUN_STATS       = 200
+MAX_SEEN_UIDS       = 20000
+SOURCE_HEALTH_WINDOW_RUNS = 10
+
+# ─────────────────────────────────────────────
+#  تنظیمات موضوع‌بندی
+# ─────────────────────────────────────────────
+TOPIC_MIN_CLUSTER_SIZE = 2
+TOPIC_SIMILARITY_THRESHOLD = 0.65
+TOPIC_MAX_CLUSTERS = 50
+
+# ─────────────────────────────────────────────
+#  تنظیمات هشدار
+# ─────────────────────────────────────────────
+ALERT_HIGH_PRIORITY_THRESHOLD  = 3   # تعداد خبر high priority برای هشدار
+ALERT_SOURCE_FAILURE_THRESHOLD = 0.7  # نسبت منابع fail برای هشدار
+ALERT_COOLDOWN_HOURS           = 4
+
+# ─────────────────────────────────────────────
+#  تنظیمات ادمین بات
+# ─────────────────────────────────────────────
+TELEGRAM_ADMIN_IDS: List[int] = [
+    int(x.strip())
+    for x in os.getenv("TELEGRAM_ADMIN_IDS", "").split(",")
+    if x.strip().isdigit()
+]
+
+# ─────────────────────────────────────────────
+#  مدل FeedConfig
+# ─────────────────────────────────────────────
 @dataclass
 class FeedConfig:
-    name:         str
-    url:          str
-    dedicated:    bool          = False
-    weight_boost: float         = 1.0
-    language:     str           = "fa"
-    geo_scope:    str           = "national"
-    province:     Optional[str] = None
+    name: str
+    url: str
+    language: str = "fa"
+    geo_scope: str = "national"
+    weight_boost: float = 1.0
+    reliability: str = "B"
+    categories: List[str] = field(default_factory=list)
+    enabled: bool = True
 
 
-_FEEDS_DEDICATED: List[FeedConfig] = [
+# ─────────────────────────────────────────────
+#  منابع داخلی — رسمی (Tier A)
+# ─────────────────────────────────────────────
+_FEEDS_OFFICIAL: List[FeedConfig] = [
     FeedConfig(
-        name="پایگاه خبری سازمان محیط زیست",
-        url="https://www.doe.ir/portal/home/?rss/1960516/1960574",
-        dedicated=True, weight_boost=2.0,
+        name="خبرگزاری مهر — محیط زیست",
+        url="https://www.mehrnews.com/rss/tp/64",
+        language="fa", geo_scope="national",
+        weight_boost=1.5, reliability="A",
+        categories=["environment", "pollution", "wildlife"],
     ),
     FeedConfig(
-        name="خبرگزاری محیط زیست ایران",
-        url="https://www.ien.ir/rss.xml",
-        dedicated=True, weight_boost=1.8,
+        name="ایرنا — محیط زیست",
+        url="https://www.irna.ir/rss/tp/40",
+        language="fa", geo_scope="national",
+        weight_boost=1.5, reliability="A",
+        categories=["environment", "climate", "water"],
     ),
     FeedConfig(
-        name="محیط‌بان",
-        url="https://www.mohitban.ir/feed",
-        dedicated=True, weight_boost=1.8,
+        name="صداوسیما — محیط زیست",
+        url="https://www.iribnews.ir/fa/rss/7/39",
+        language="fa", geo_scope="national",
+        weight_boost=1.4, reliability="A",
+        categories=["environment"],
+    ),
+    FeedConfig(
+        name="صداوسیما — آب و انرژی",
+        url="https://www.iribnews.ir/fa/rss/6/46",
+        language="fa", geo_scope="national",
+        weight_boost=1.3, reliability="A",
+        categories=["water", "energy"],
+    ),
+    FeedConfig(
+        name="صداوسیما — جامعه و شهری",
+        url="https://www.iribnews.ir/fa/rss/7/37",
+        language="fa", geo_scope="national",
+        weight_boost=1.2, reliability="A",
+        categories=["society", "urban", "environment"],
+    ),
+    FeedConfig(
+        name="باشگاه خبرنگاران جوان — محیط زیست",
+        url="https://yjc.ir/fa/rss/5/74",
+        language="fa", geo_scope="national",
+        weight_boost=1.3, reliability="A",
+        categories=["environment"],
     ),
 ]
 
-_FEEDS_NATIONAL: List[FeedConfig] = [
-    FeedConfig(name="ایرنا",   url="https://www.irna.ir/rss/",          weight_boost=1.5),
-    FeedConfig(name="ایسنا",   url="https://www.isna.ir/rss/",          weight_boost=1.4),
-    FeedConfig(name="مهر",     url="https://www.mehrnews.com/rss",       weight_boost=1.3),
-    FeedConfig(name="تسنیم",   url="https://www.tasnimnews.com/fa/rss/", weight_boost=1.3),
-    FeedConfig(name="فارس",    url="https://www.farsnews.ir/rss",        weight_boost=1.3),
-    FeedConfig(name="همشهری",  url="https://www.hamshahrionline.ir/rss", weight_boost=1.2),
+# ─────────────────────────────────────────────
+#  منابع داخلی — رسانه‌ای (Tier B)
+# ─────────────────────────────────────────────
+_FEEDS_DOMESTIC: List[FeedConfig] = [
+    FeedConfig(
+        name="ایسنا — همه اخبار",
+        url="https://www.isna.ir/rss",
+        language="fa", geo_scope="national",
+        weight_boost=1.2, reliability="A",
+        categories=["environment", "science", "society"],
+    ),
+    FeedConfig(
+        name="خبرآنلاین — محیط زیست",
+        url="https://www.khabaronline.ir/rss/tp/44",
+        language="fa", geo_scope="national",
+        weight_boost=1.1, reliability="B",
+        categories=["environment", "society"],
+    ),
+    FeedConfig(
+        name="ایمنا — محیط زیست",
+        url="https://www.imna.ir/rss/tp/153",
+        language="fa", geo_scope="national",
+        weight_boost=1.0, reliability="B",
+        categories=["environment", "urban"],
+    ),
+    FeedConfig(
+        name="روزنامه اطلاعات — گردشگری و محیط زیست",
+        url="https://www.ettelaat.com/rss/tp/65",
+        language="fa", geo_scope="national",
+        weight_boost=1.0, reliability="B",
+        categories=["environment", "tourism"],
+    ),
+    FeedConfig(
+        name="ایرنا — همه اخبار",
+        url="https://www.irna.ir/rss/",
+        language="fa", geo_scope="national",
+        weight_boost=1.0, reliability="A",
+        categories=["general"],
+    ),
+    FeedConfig(
+        name="همشهری آنلاین",
+        url="https://www.hamshahrionline.ir/rss",
+        language="fa", geo_scope="national",
+        weight_boost=0.9, reliability="B",
+        categories=["society", "environment"],
+    ),
 ]
 
+# ─────────────────────────────────────────────
+#  منابع استانی
+# ─────────────────────────────────────────────
 _FEEDS_PROVINCIAL: List[FeedConfig] = [
-    FeedConfig(name="خبر جنوب",     url="https://www.khabarjonoob.ir/feed", geo_scope="provincial", province="فارس"),
-    FeedConfig(name="خراسان",       url="https://khorasannews.com/feed",    geo_scope="provincial", province="خراسان رضوی"),
-    FeedConfig(name="نسیم خوزستان", url="https://nasimekh.ir/feed",         geo_scope="provincial", province="خوزستان"),
-    FeedConfig(name="آذرخبر",       url="https://azarkhabar.com/feed",      geo_scope="provincial", province="آذربایجان شرقی"),
-    FeedConfig(name="گیلان ما",     url="https://gilanema.com/feed",        geo_scope="provincial", province="گیلان"),
+    FeedConfig(
+        name="ایمنا — اصفهان",
+        url="https://www.imna.ir/rss/tp/153",
+        language="fa", geo_scope="provincial",
+        weight_boost=1.0, reliability="B",
+        categories=["environment", "urban"],
+    ),
 ]
 
+# ─────────────────────────────────────────────
+#  منابع بین‌المللی
+#  ─ BBC فارسی و DW فارسی اخبار غیرمرتبط ارسال می‌کردند
+#  ─ جایگزین‌شده با فیدهای تخصصی محیط‌زیست تایید‌شده
+# ─────────────────────────────────────────────
 _FEEDS_INTERNATIONAL: List[FeedConfig] = [
-    FeedConfig(name="UNEP",        url="https://www.unep.org/rss.xml",          language="en", geo_scope="international"),
-    FeedConfig(name="BBC Persian", url="https://feeds.bbci.co.uk/persian/rss.xml", language="fa", geo_scope="international"),
-    FeedConfig(name="DW Persian",  url="https://rss.dw.com/rdf/rss-per-all",      language="fa", geo_scope="international"),
+    # BBC Persian Science — فقط علم (شامل محیط زیست)
+    FeedConfig(
+        name="BBC Persian Science",
+        url="https://feeds.bbci.co.uk/persian/science/rss.xml",
+        language="fa", geo_scope="international",
+        weight_boost=1.0, reliability="A",
+        categories=["science", "environment"],
+    ),
+    # BBC English Science & Environment — تایید‌شده اکتبر ۲۰۲۶
+    FeedConfig(
+        name="BBC Science & Environment",
+        url="https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",
+        language="en", geo_scope="international",
+        weight_boost=0.9, reliability="A",
+        categories=["science", "environment", "climate"],
+    ),
+    # DW Persian — کاهش وزن، فیلتر کلیدواژه سخت‌گیرانه
+    FeedConfig(
+        name="DW Persian",
+        url="https://rss.dw.com/rdf/rss-per-all",
+        language="fa", geo_scope="international",
+        weight_boost=0.8, reliability="B",
+        categories=["environment", "general"],
+    ),
+    # UNEP — تایید‌شده: https://www.unep.org/news-and-stories/rss.xml
+    FeedConfig(
+        name="UNEP News",
+        url="https://www.unep.org/news-and-stories/rss.xml",
+        language="en", geo_scope="international",
+        weight_boost=1.1, reliability="A",
+        categories=["environment", "climate", "biodiversity"],
+    ),
+    # UNEP Finance Initiative
+    FeedConfig(
+        name="UNEP Finance Initiative",
+        url="https://www.unepfi.org/feed/",
+        language="en", geo_scope="international",
+        weight_boost=0.8, reliability="B",
+        categories=["environment", "finance", "sustainability"],
+    ),
+    # EU Commission Environment — تایید‌شده
+    FeedConfig(
+        name="EU Environment News",
+        url="https://environment.ec.europa.eu/node/686/rss_en",
+        language="en", geo_scope="international",
+        weight_boost=0.9, reliability="A",
+        categories=["environment", "policy", "climate"],
+    ),
+    # Tehran Times Society (شامل اخبار DOE به انگلیسی)
+    FeedConfig(
+        name="Tehran Times — Society",
+        url="https://www.tehrantimes.com/rss/tp/696",
+        language="en", geo_scope="national",
+        weight_boost=1.0, reliability="B",
+        categories=["environment", "society"],
+    ),
 ]
 
-ALL_FEEDS: List[FeedConfig] = (
-    _FEEDS_DEDICATED
-    + _FEEDS_NATIONAL
-    + _FEEDS_PROVINCIAL
-    + _FEEDS_INTERNATIONAL
-)
+# ─────────────────────────────────────────────
+#  منابع غیرفعال (Disabled) — URL نامعتبر
+# ─────────────────────────────────────────────
+_FEEDS_DISABLED: List[FeedConfig] = [
+    # doe.ir — Timeout مداوم؛ سرور کند یا فیلتر شده
+    FeedConfig(
+        name="سازمان محیط زیست — doe.ir",
+        url="https://www.doe.ir/portal/home/?news/rss",
+        language="fa", geo_scope="national",
+        weight_boost=2.0, reliability="A",
+        categories=["environment"],
+        enabled=False,
+    ),
+    # ien.ir — DNS fail
+    FeedConfig(
+        name="ien.ir",
+        url="https://ien.ir/rss",
+        language="fa", geo_scope="national",
+        weight_boost=1.0, reliability="B",
+        categories=["environment"],
+        enabled=False,
+    ),
+    # mohitban.ir — DNS fail
+    FeedConfig(
+        name="mohitban.ir",
+        url="https://mohitban.ir/feed",
+        language="fa", geo_scope="national",
+        weight_boost=1.0, reliability="B",
+        categories=["environment"],
+        enabled=False,
+    ),
+    # farsnews.ir — SSL mismatch (TLS untrusted)
+    FeedConfig(
+        name="خبرگزاری فارس",
+        url="https://www.farsnews.ir/rss",
+        language="fa", geo_scope="national",
+        weight_boost=1.1, reliability="B",
+        categories=["general", "environment"],
+        enabled=False,
+    ),
+    # khorasannews.com — 404
+    FeedConfig(
+        name="روزنامه خراسان",
+        url="https://www.khorasannews.com/rss",
+        language="fa", geo_scope="provincial",
+        weight_boost=0.9, reliability="B",
+        categories=["environment"],
+        enabled=False,
+    ),
+]
 
 
-# ══════════════════════════════════════════════════════════════
-# اعتبارسنجی در زمان import
-# ══════════════════════════════════════════════════════════════
-def _validate() -> None:
-    if not PDF_FONT_REGULAR.exists():
-        print(
-            f"⚠️ config: فونت PDF یافت نشد: {PDF_FONT_REGULAR}"
-            " — فایل Vazirmatn-Regular.ttf را در پوشه assets/ قرار دهید.",
-            file=sys.stderr,
-        )
+# ─────────────────────────────────────────────
+#  لیست نهایی همه فیدهای فعال
+# ─────────────────────────────────────────────
+def get_all_feeds() -> List[FeedConfig]:
+    """همه فیدهای فعال را برمی‌گرداند."""
+    all_feeds = (
+        _FEEDS_OFFICIAL
+        + _FEEDS_DOMESTIC
+        + _FEEDS_PROVINCIAL
+        + _FEEDS_INTERNATIONAL
+    )
+    return [f for f in all_feeds if f.enabled]
+
+
+def get_feeds_by_scope(scope: str) -> List[FeedConfig]:
+    """فیدها را بر اساس geo_scope فیلتر می‌کند."""
+    return [f for f in get_all_feeds() if f.geo_scope == scope]
+
+
+# ─────────────────────────────────────────────
+#  تنظیمات pipeline
+# ─────────────────────────────────────────────
+PIPELINE_MAX_ANALYZE_ITEMS = 20   # حداکثر آیتم برای آنالیز AI در هر اجرا
+PIPELINE_PRIORITY_HIGH_SCORE = 7  # امتیاز لازم برای اولویت بالا
+PIPELINE_PRIORITY_MED_SCORE  = 4
+
+# ─────────────────────────────────────────────
+#  تأیید تنظیمات بحرانی در زمان import
+# ─────────────────────────────────────────────
+def validate_config() -> List[str]:
+    """لیست تنظیمات ضروری که خالی هستند را برمی‌گرداند."""
+    missing = []
     if not GEMINI_API_KEY:
-        print("❌ config: GEMINI_API_KEY تنظیم نشده — سیستم متوقف می‌شود.", file=sys.stderr)
-        sys.exit(1)
+        missing.append("GEMINI_API_KEY")
     if not TELEGRAM_BOT_TOKEN:
-        print("⚠️ config: TELEGRAM_BOT_TOKEN تنظیم نشده.", file=sys.stderr)
+        missing.append("TELEGRAM_BOT_TOKEN")
     if not TELEGRAM_CHANNEL_ID:
-        print("⚠️ config: TELEGRAM_CHANNEL_ID تنظیم نشده.", file=sys.stderr)
-
-
-_validate()
+        missing.append("TELEGRAM_CHANNEL_ID")
+    return missing
