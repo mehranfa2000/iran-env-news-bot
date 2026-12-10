@@ -137,6 +137,9 @@ FEEDS_EN: list[dict] = [
 def get_all_feeds() -> list[dict]:
     return FEEDS_FA + FEEDS_EN
 
+# ══════════════════════════════════════════════════════
+#  ۱۱. گزارش مدیریتی
+# ══════════════════════════════════════════════════════
 REPORT_MORNING_HOUR = 6
 REPORT_EVENING_HOUR = 18
 REPORT_NEWS_WINDOW_HOURS = 12
@@ -147,3 +150,18 @@ ORGANIZATION_NAME    = "سازمان حفاظت محیط زیست ایران"
 REPORT_AUTHOR        = "سامانه پایش هوشمند رسانه‌ای ECO Intelligence"
 REPORT_VERSION       = "5.1.0"
 TIMEZONE_TEHRAN     = "Asia/Tehran"
+
+# ══════════════════════════════════════════════════════
+#  ۱۲. سلامت منابع و سیستم هشدارها
+# ══════════════════════════════════════════════════════
+SOURCE_HEALTH_WINDOW  = 24
+SOURCE_FAIL_THRESHOLD = 0.5
+
+ALERT_COOLDOWN_MINUTES = 60
+ALERT_CRITICAL_KEYWORDS: list[str] = [
+    "بحران", "فاجعه", "آلودگی شدید", "اضطرار زیست‌محیطی",
+    "مرگ", "کشته", "انفجار", "نشت نفت", "آتش‌سوزی بزرگ",
+    "سیل بزرگ", "زلزله", "خشکسالی شدید",
+    "crisis", "disaster", "emergency", "catastrophe",
+    "oil spill", "massive fire", "severe drought",
+]
