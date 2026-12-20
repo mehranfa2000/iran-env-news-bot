@@ -1,6 +1,6 @@
 {
   "schema_version": "5.1",
-  "updated_at": "2026-12-20T14:00:08.803586+00:00",
+  "updated_at": "2026-12-20T18:13:54.923220+00:00",
   "runs": [
     {
       "started_at": "2026-12-10T14:23:24.813470+00:00",
@@ -426,6 +426,21 @@
       "started_at": "2026-12-20T13:59:44.477412+00:00",
       "finished_at": "2026-12-20T14:00:08.803301+00:00",
       "duration_seconds": 24.33,
+      "status": "failed",
+      "note": "'total'",
+      "feeds_attempted": 7,
+      "feeds_successful": 5,
+      "articles_fetched": 0,
+      "articles_filtered": 0,
+      "articles_new": 0,
+      "articles_dupes": 0,
+      "articles_analyzed": 0,
+      "articles_sent": 0
+    },
+    {
+      "started_at": "2026-12-20T18:13:31.397961+00:00",
+      "finished_at": "2026-12-20T18:13:54.922999+00:00",
+      "duration_seconds": 23.53,
       "status": "failed",
       "note": "'total'",
       "feeds_attempted": 7,
